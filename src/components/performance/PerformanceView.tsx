@@ -1,0 +1,298 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Download, SlidersHorizontal, ArrowUpRight, Loader2, Printer } from "lucide-react";
+import type {
+  District,
+  ExpansionTarget,
+  Institution,
+  UserRole,
+} from "@/types/database";
+import { DISTRICT_STATUS_META } from "@/lib/constants/districts";
+import { buildCsv, formatInr } from "@/lib/utils/format";
+import { computeDistrictPerformance } from "@/lib/utils/kpi";
+import type { TargetInput } from "@/lib/validators/institution";
+
+interface PerformanceViewProps {
+  districts: District[];
+  institutions: Institution[];
+  target: ExpansionTarget | null;
+  userRole: UserRole;
+  onOpenDistrict: (districtId: string) => void;
+  onSaveTarget: (input: TargetInput) => Promise<{ ok: boolean; error?: string }>;
+}
+
+export function PerformanceView({
+  districts,
+  institutions,
+  target,
+  userRole,
+  onOpenDistrict,
+  onSaveTarget,
+}: PerformanceViewProps) {
+  const [editingTargets, setEditingTargets] = useState(false);
+  const [targetDistricts, setTargetDistricts] = useState(
+    String(target?.target_districts ?? 38)
+  );
+  const [targetMous, setTargetMous] = useState(
+    String(target?.target_mous ?? 50)
+  );
+  const [targetCoes, setTargetCoes] = useState(
+    String(target?.target_coes ?? 2)
+  );
+  const [targetValue, setTargetValue] = useState(
+    String(target?.target_value_inr ?? 5000000)
+  );
+  const [saving, setSaving] = useState(false);
+
+  const isAdmin = userRole === "admin";
+  const rows = useMemo(
+    () => computeDistrictPerformance(districts, institutions),
+    [districts, institutions]
+  );
+
+  function handleExportCsv() {
+    const headers = [
+      "#",
+      "District",
+      "Region",
+      "District Status",
+      "Institutions",
+      "Signed MoUs",
+      "Ongoing Discussions",
+      "CoEs",
+      "Est. Value (INR)",
+    ];
+    const data = rows.map((r, idx) => [
+      idx + 1,
+      r.district.name,
+      r.district.region,
+      DISTRICT_STATUS_META[r.district.status].label,
+      r.institutionCount,
+      r.signedMous,
+      r.ongoingDiscussions,
+      r.coes,
+      r.estValueInr,
+    ]);
+    const csv = buildCsv(headers, data);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `techknots-district-performance-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleTargetSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!target) return;
+    setSaving(true);
+    try {
+      const res = await onSaveTarget({
+        id: target.id,
+        target_districts: Number(targetDistricts) || 38,
+        target_mous: Number(targetMous) || 50,
+        target_coes: Number(targetCoes) || 2,
+        target_value_inr: Number(targetValue) || 0,
+      });
+      if (res.ok) setEditingTargets(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">
+            District-Wise Expansion Performance ({target?.fiscal_year ?? "FY 2026-27"})
+          </h2>
+          <p className="text-xs text-slate-500">
+            Aggregated institutional counts, MoUs, Centres of Excellence, and estimated value across all 38 districts
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {isAdmin && target && (
+            <button
+              type="button"
+              onClick={() => setEditingTargets((v) => !v)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Configure Targets
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Print / PDF
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-900 px-3 text-xs font-medium text-white hover:bg-emerald-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download Report (CSV)
+          </button>
+        </div>
+      </div>
+
+      {editingTargets && isAdmin && target && (
+        <form
+          onSubmit={handleTargetSubmit}
+          className="grid grid-cols-1 gap-3 rounded-lg border border-emerald-200 bg-emerald-50/40 p-4 sm:grid-cols-5"
+        >
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Target Districts
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={38}
+              value={targetDistricts}
+              onChange={(e) => setTargetDistricts(e.target.value)}
+              className="h-8 w-full rounded border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Target MoUs
+            </label>
+            <input
+              type="number"
+              min={1}
+              value={targetMous}
+              onChange={(e) => setTargetMous(e.target.value)}
+              className="h-8 w-full rounded border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Target CoEs
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={targetCoes}
+              onChange={(e) => setTargetCoes(e.target.value)}
+              className="h-8 w-full rounded border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Target Value (₹ INR)
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={50000}
+              value={targetValue}
+              onChange={(e) => setTargetValue(e.target.value)}
+              className="h-8 w-full rounded border border-slate-300 bg-white px-2.5 text-xs tabular-nums"
+            />
+          </div>
+          <div className="flex items-end gap-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded bg-emerald-900 px-3 text-xs font-medium text-white hover:bg-emerald-800"
+            >
+              {saving && <Loader2 className="h-3 w-3 animate-spin" />}
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingTargets(false)}
+              className="h-8 rounded border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th className="px-4 py-2.5 w-10">#</th>
+              <th className="px-4 py-2.5">District</th>
+              <th className="px-4 py-2.5">Region</th>
+              <th className="px-4 py-2.5">MoU Status</th>
+              <th className="px-4 py-2.5 text-right">Institutions</th>
+              <th className="px-4 py-2.5 text-right">Signed MoUs</th>
+              <th className="px-4 py-2.5 text-right">Discussions</th>
+              <th className="px-4 py-2.5 text-right">CoEs</th>
+              <th className="px-4 py-2.5 text-right">Est. Value (INR)</th>
+              <th className="px-4 py-2.5 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((row, idx) => {
+              const meta = DISTRICT_STATUS_META[row.district.status];
+              return (
+                <tr key={row.district.id} className="hover:bg-slate-50">
+                  <td className="px-4 py-2.5 tabular-nums text-slate-400">
+                    {idx + 1}
+                  </td>
+                  <td className="px-4 py-2.5 font-medium text-slate-900">
+                    {row.district.name}
+                  </td>
+                  <td className="px-4 py-2.5 text-slate-500">
+                    {row.district.region}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-medium ${meta.badgeBg} ${meta.badgeText}`}
+                    >
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: meta.fillColor }}
+                      />
+                      {meta.label}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">
+                    {row.institutionCount}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums font-medium text-emerald-900">
+                    {row.signedMous}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">
+                    {row.ongoingDiscussions}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">
+                    {row.coes}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums font-medium text-slate-800">
+                    {formatInr(row.estValueInr)}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onOpenDistrict(row.district.id)}
+                      className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      Open
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
