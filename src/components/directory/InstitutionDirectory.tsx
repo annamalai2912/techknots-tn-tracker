@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Pencil, Trash2, Search } from "lucide-react";
+import { Download, Pencil, Trash2, Search, LayoutGrid, Table2 } from "lucide-react";
 import type {
   CoeStatus,
   District,
@@ -35,6 +35,7 @@ export function InstitutionDirectory({
   const [districtFilter, setDistrictFilter] = useState("all");
   const [mouFilter, setMouFilter] = useState<MouStatus | "all">("all");
   const [coeFilter, setCoeFilter] = useState<CoeStatus | "all">("all");
+  const [viewMode, setViewMode] = useState<"table" | "cards">("cards");
 
   const canEdit = userRole === "admin" || userRole === "coordinator";
   const isAdmin = userRole === "admin";
@@ -162,20 +163,55 @@ export function InstitutionDirectory({
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <Download className="h-3.5 w-3.5" />
-          Export CSV ({filtered.length})
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              aria-label="Card grid view"
+              className={`rounded-md p-1.5 ${
+                viewMode === "cards"
+                  ? "bg-emerald-900 text-white"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              aria-label="Table view"
+              className={`rounded-md p-1.5 ${
+                viewMode === "table"
+                  ? "bg-emerald-900 text-white"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV ({filtered.length})
+          </button>
+        </div>
       </div>
 
-      {/* Mobile Card List */}
-      <div className="divide-y divide-slate-100 md:hidden">
+      {/* Card Grid View (Desktop when cards selected + Always on Mobile) */}
+      <div
+        className={
+          viewMode === "cards"
+            ? "grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3"
+            : "divide-y divide-slate-100 md:hidden"
+        }
+      >
         {filtered.length === 0 ? (
-          <div className="px-4 py-10 text-center text-xs text-slate-500">
+          <div className="col-span-full px-4 py-10 text-center text-xs text-slate-500">
             No institutions match the current filters.
           </div>
         ) : (
@@ -184,42 +220,57 @@ export function InstitutionDirectory({
               (s) => s.stage === inst.pipeline_stage
             );
             return (
-              <div key={inst.id} className="space-y-2 p-3.5 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-semibold leading-snug text-slate-900">
-                      {inst.name}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {districtMap.get(inst.district_id) ?? inst.district_id} •{" "}
+              <div
+                key={inst.id}
+                className="tk-spatial-card flex flex-col justify-between space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5 text-xs"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
                       {inst.institution_type}
-                    </div>
+                    </span>
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                        inst.mou_status === "signed"
+                          ? "bg-emerald-50 text-emerald-900"
+                          : inst.mou_status === "in_progress"
+                          ? "bg-amber-50 text-amber-900"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {MOU_STATUS_LABELS[inst.mou_status]}
+                    </span>
                   </div>
-                  <span className="shrink-0 font-bold tabular-nums text-slate-900">
-                    {formatInr(inst.est_value_inr)}
-                  </span>
+                  <div className="text-sm font-semibold leading-snug text-slate-900">
+                    {inst.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {districtMap.get(inst.district_id) ?? inst.district_id} •{" "}
+                    {inst.contact_person}
+                  </div>
+                  {inst.remarks && (
+                    <div className="line-clamp-2 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">
+                      {inst.remarks}
+                    </div>
+                  )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                    {inst.pipeline_stage}. {stageMeta?.shortLabel}
-                  </span>
-                  <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
-                    {MOU_STATUS_LABELS[inst.mou_status]}
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    • {inst.contact_person}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] tabular-nums text-slate-500">
-                    Next: {formatDateShort(inst.next_followup_date)}
-                  </span>
+
+                <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="font-semibold tabular-nums text-slate-900">
+                      {formatInr(inst.est_value_inr)}
+                    </span>
+                    <span className="text-slate-400">•</span>
+                    <span className="text-slate-600">
+                      Stage {inst.pipeline_stage} ({stageMeta?.shortLabel})
+                    </span>
+                  </div>
                   <div className="flex items-center gap-1">
                     {canEdit && (
                       <button
                         type="button"
                         onClick={() => onEditInstitution(inst)}
-                        className="rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700"
+                        className="rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                       >
                         Edit
                       </button>
@@ -228,7 +279,7 @@ export function InstitutionDirectory({
                       <button
                         type="button"
                         onClick={() => onDeleteInstitution(inst.id)}
-                        className="rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700"
+                        className="rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50"
                       >
                         Delete
                       </button>
@@ -242,7 +293,11 @@ export function InstitutionDirectory({
       </div>
 
       {/* Desktop Table */}
-      <div className="hidden overflow-x-auto md:block">
+      <div
+        className={
+          viewMode === "table" ? "hidden overflow-x-auto md:block" : "hidden"
+        }
+      >
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">

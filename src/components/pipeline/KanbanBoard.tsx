@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, GripVertical, Calendar } from "lucide-react";
+import { Plus, GripVertical, Calendar, ArrowLeft, ArrowRight, Trophy, Search } from "lucide-react";
 import type { District, Institution, UserRole } from "@/types/database";
 import { PIPELINE_STAGES } from "@/lib/constants/districts";
 import { formatDateShort, formatInr } from "@/lib/utils/format";
@@ -25,6 +25,8 @@ export function KanbanBoard({
 }: KanbanBoardProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<number | null>(null);
+  const [tierFilter, setTierFilter] = useState<"all" | "p1" | "p2" | "p3" | "p4">("all");
+  const [search, setSearch] = useState("");
 
   const canEdit = userRole === "admin" || userRole === "coordinator";
   const districtMap = useMemo(
@@ -32,16 +34,48 @@ export function KanbanBoard({
     [districts]
   );
 
+  const tierCounts = useMemo(() => {
+    let p1 = 0, p2 = 0, p3 = 0, p4 = 0;
+    for (const i of institutions) {
+      if (i.pipeline_stage >= 7) p1++;
+      else if (i.pipeline_stage >= 4) p2++;
+      else if (i.pipeline_stage >= 2) p3++;
+      else p4++;
+    }
+    return { p1, p2, p3, p4 };
+  }, [institutions]);
+
+  const filteredInstitutions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return institutions.filter((inst) => {
+      if (tierFilter === "p1" && inst.pipeline_stage < 7) return false;
+      if (tierFilter === "p2" && (inst.pipeline_stage < 4 || inst.pipeline_stage > 6)) return false;
+      if (tierFilter === "p3" && (inst.pipeline_stage < 2 || inst.pipeline_stage > 3)) return false;
+      if (tierFilter === "p4" && inst.pipeline_stage !== 1) return false;
+      if (q) {
+        const dName = districtMap.get(inst.district_id)?.toLowerCase() ?? "";
+        if (
+          !inst.name.toLowerCase().includes(q) &&
+          !inst.contact_person.toLowerCase().includes(q) &&
+          !dName.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [institutions, tierFilter, search, districtMap]);
+
   const grouped = useMemo(() => {
     const map = new Map<number, Institution[]>();
     for (const s of PIPELINE_STAGES) map.set(s.stage, []);
-    for (const inst of institutions) {
+    for (const inst of filteredInstitutions) {
       const list = map.get(inst.pipeline_stage) ?? [];
       list.push(inst);
       map.set(inst.pipeline_stage, list);
     }
     return map;
-  }, [institutions]);
+  }, [filteredInstitutions]);
 
   async function handleDrop(stage: number) {
     setDragOverStage(null);
@@ -73,6 +107,50 @@ export function KanbanBoard({
             New Partnership Lead
           </button>
         )}
+      </div>
+
+      {/* 4 Maturity Tier Cards (P1 - P4) */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {[
+          { id: "p1" as const, title: "P1 — MoU & Active (7–9)", count: tierCounts.p1, desc: "Signed MoUs & active delivery" },
+          { id: "p2" as const, title: "P2 — Warm Discussion (4–6)", count: tierCounts.p2, desc: "Proposals & approval pending" },
+          { id: "p3" as const, title: "P3 — Nurturing (2–3)", count: tierCounts.p3, desc: "Contacted & meeting scheduled" },
+          { id: "p4" as const, title: "P4 — Early Outreach (1)", count: tierCounts.p4, desc: "Identified colleges pending outreach" },
+        ].map((tier) => {
+          const active = tierFilter === tier.id;
+          return (
+            <button
+              key={tier.id}
+              type="button"
+              onClick={() => setTierFilter(active ? "all" : tier.id)}
+              className={`tk-glass-card rounded-xl p-3 text-left transition-all ${
+                active ? "ring-2 ring-emerald-900" : ""
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-900">
+                  {tier.title}
+                </span>
+                <span className="rounded-full bg-emerald-900/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-emerald-900">
+                  {tier.count}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">{tier.desc}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Pipeline Search Bar */}
+      <div className="relative max-w-sm">
+        <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search pipeline colleges or districts..."
+          className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs"
+        />
       </div>
 
       <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 sm:snap-none">
@@ -155,7 +233,37 @@ export function KanbanBoard({
                       </div>
 
                       {canEdit && (
-                        <div className="mt-2 border-t border-slate-100 pt-2">
+                        <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2">
+                          <div className="flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              disabled={inst.pipeline_stage <= 1}
+                              onClick={() => onMoveStage(inst.id, inst.pipeline_stage - 1)}
+                              aria-label="Previous stage"
+                              className="rounded border border-slate-200 p-1 text-slate-500 hover:bg-slate-50 disabled:opacity-30"
+                            >
+                              <ArrowLeft className="h-3 w-3" />
+                            </button>
+                            {inst.pipeline_stage < 7 && (
+                              <button
+                                type="button"
+                                onClick={() => onMoveStage(inst.id, 7)}
+                                className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-900 hover:bg-emerald-100"
+                              >
+                                <Trophy className="h-3 w-3" />
+                                Won (MoU)
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={inst.pipeline_stage >= 9}
+                              onClick={() => onMoveStage(inst.id, inst.pipeline_stage + 1)}
+                              aria-label="Next stage"
+                              className="rounded border border-slate-200 p-1 text-slate-500 hover:bg-slate-50 disabled:opacity-30"
+                            >
+                              <ArrowRight className="h-3 w-3" />
+                            </button>
+                          </div>
                           <select
                             aria-label={`Move ${inst.name} stage`}
                             value={inst.pipeline_stage}

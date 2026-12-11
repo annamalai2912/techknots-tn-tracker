@@ -119,6 +119,7 @@ import { CsvImportModal } from "../directory/CsvImportModal";
 import { PerformanceView } from "../performance/PerformanceView";
 import { ProgrammesView } from "../programmes/ProgrammesView";
 import { TeamView } from "../team/TeamView";
+import { ActivitiesView } from "../activities/ActivitiesView";
 import { ContactsView } from "../contacts/ContactsView";
 import { CalendarView } from "../calendar/CalendarView";
 import { FollowUpTasksView } from "../tasks/FollowUpTasksView";
@@ -1127,6 +1128,14 @@ export function TrackerWorkspace({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <span className="hidden rounded-lg border border-white/70 bg-white/70 px-2.5 py-1 text-[11px] font-medium text-slate-600 lg:inline-flex">
+              {new Date().toLocaleDateString("en-IN", {
+                weekday: "short",
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })}
+            </span>
             {canEdit && (
               <button
                 type="button"
@@ -1932,31 +1941,14 @@ export function TrackerWorkspace({
           )}
 
           {activeNav === "activities" && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <h1 className="text-base font-semibold text-slate-900">
-                Real-Time Activity Log
-              </h1>
-              {logs.length === 0 ? (
-                <p className="mt-4 text-xs text-slate-500">
-                  No activity recorded yet. Add an institution or update a district status to see live events.
-                </p>
-              ) : (
-                <ul className="mt-4 space-y-3 border-l border-slate-200 pl-4">
-                  {logs.map((log) => (
-                    <li key={log.id} className="text-xs">
-                      <div className="font-medium text-slate-800">
-                        {log.summary}
-                      </div>
-                      <div className="mt-0.5 text-[11px] tabular-nums text-slate-400">
-                        {districtMap.get(log.district_id)?.name ??
-                          log.district_id}{" "}
-                        • {formatDateShort(log.created_at)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            <ActivitiesView
+              logs={logs}
+              commLogs={commLogs}
+              institutions={institutions}
+              districts={districts}
+              userRole={currentUser.role}
+              onLogCommunication={handleLogCommunication}
+            />
           )}
 
           {activeNav === "performance" && (

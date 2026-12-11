@@ -170,6 +170,29 @@ export function TeamView({
           </tbody>
         </table>
       </div>
+
+      {/* Role Permissions Summary & Notification Preferences */}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {[
+          {
+            role: "Admin",
+            desc: "Full access: manage colleges, contacts, team roles, FY targets, delete records, and export/print executive reports.",
+          },
+          {
+            role: "Coordinator",
+            desc: "Register colleges & contacts, log calls/visits, upload MoU PDFs, advance pipeline stages, and record programme payments.",
+          },
+          {
+            role: "Viewer",
+            desc: "Read-only access to all dashboards, 38-district GIS map, directories, and business analytics.",
+          },
+        ].map((item) => (
+          <div key={item.role} className="tk-glass-card rounded-xl p-3.5 text-xs">
+            <div className="font-semibold text-slate-900">{item.role}</div>
+            <p className="mt-1 text-slate-600">{item.desc}</p>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
