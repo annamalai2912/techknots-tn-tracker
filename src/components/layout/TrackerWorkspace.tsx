@@ -111,6 +111,7 @@ import { KpiStrip } from "./KpiStrip";
 import { CommandSearch } from "./CommandSearch";
 import { QuickAddModal } from "./QuickAddModal";
 import { HighlightPill } from "../ui/motion-primitives";
+import { InsightsCharts } from "../dashboard/InsightsCharts";
 import { DistrictDrawer } from "../map/DistrictDrawer";
 import { KanbanBoard } from "../pipeline/KanbanBoard";
 import { InstitutionDirectory } from "../directory/InstitutionDirectory";
@@ -395,6 +396,9 @@ export function TrackerWorkspace({
   const [quickFilter, setQuickFilter] = useState<
     "all" | "signed" | "coe" | "overdue" | "high_value"
   >("all");
+  const [timeframe, setTimeframe] = useState<
+    "all" | "year" | "90d" | "30d" | "7d"
+  >("all");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [page, setPage] = useState(1);
 
@@ -475,9 +479,20 @@ export function TrackerWorkspace({
     [institutions]
   );
 
+  const filteredProgrammesByTime = useMemo(() => {
+    if (timeframe === "all") return programmes;
+    const now = new Date();
+    const cutoff = new Date(now);
+    if (timeframe === "7d") cutoff.setDate(now.getDate() - 7);
+    else if (timeframe === "30d") cutoff.setDate(now.getDate() - 30);
+    else if (timeframe === "90d") cutoff.setDate(now.getDate() - 90);
+    else if (timeframe === "year") cutoff.setMonth(0, 1);
+    return programmes.filter((p) => new Date(p.start_date) >= cutoff);
+  }, [programmes, timeframe]);
+
   const regionSummaries = useMemo(
-    () => computeRegionSummaries(districts, institutions, programmes),
-    [districts, institutions, programmes]
+    () => computeRegionSummaries(districts, institutions, filteredProgrammesByTime),
+    [districts, institutions, filteredProgrammesByTime]
   );
 
   const funnelSummary = useMemo(
@@ -1566,10 +1581,41 @@ export function TrackerWorkspace({
 
           {activeNav === "dashboard" && (
             <div className="space-y-5">
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-                Expansion Dashboard
-              </h1>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+                  Expansion Dashboard &amp; Insights
+                </h1>
+                <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white/80 p-0.5 text-xs">
+                  {(
+                    [
+                      { id: "all", label: "All Time" },
+                      { id: "year", label: "This Year" },
+                      { id: "90d", label: "90 Days" },
+                      { id: "30d", label: "30 Days" },
+                      { id: "7d", label: "7 Days" },
+                    ] as const
+                  ).map((tf) => (
+                    <button
+                      key={tf.id}
+                      type="button"
+                      onClick={() => setTimeframe(tf.id)}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        timeframe === tf.id
+                          ? "bg-emerald-900 text-white"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {tf.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <KpiStrip kpis={kpis} target={target} />
+              <InsightsCharts
+                districts={districts}
+                institutions={institutions}
+                programmes={filteredProgrammesByTime}
+              />
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div className="tk-glass-card rounded-xl p-4">
