@@ -45,6 +45,10 @@ export type CommOutcome =
   | "Not Reachable"
   | "Declined";
 
+export type ContactPriority = "High" | "Medium" | "Low";
+
+export type TaskPriority = "high" | "medium" | "low";
+
 export interface Profile {
   id: string;
   full_name: string;
@@ -163,6 +167,39 @@ export interface CommunicationLog {
   outcome: CommOutcome;
   notes: string;
   logged_by: string | null;
+  created_at: string;
+}
+
+export interface Contact {
+  id: string;
+  institution_id: string;
+  district_id: string;
+  name: string;
+  designation: string;
+  department: string;
+  mobile: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  priority: ContactPriority;
+  pipeline_stage: number;
+  assigned_to: string | null;
+  last_contacted_at: string | null;
+  next_followup_date: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InternalTask {
+  id: string;
+  title: string;
+  description: string | null;
+  due_date: string;
+  priority: TaskPriority;
+  completed: boolean;
+  assigned_to: string | null;
+  created_by: string | null;
   created_at: string;
 }
 

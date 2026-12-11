@@ -4,10 +4,12 @@ import { TrackerWorkspace } from "@/components/layout/TrackerWorkspace";
 import type {
   ActivityLog,
   CommunicationLog,
+  Contact,
   District,
   ExpansionTarget,
   FollowUp,
   Institution,
+  InternalTask,
   MouDocument,
   Profile,
   Programme,
@@ -37,6 +39,8 @@ export default async function DashboardPage() {
     { data: programmes },
     { data: documents },
     { data: communicationLogs },
+    { data: contacts },
+    { data: internalTasks },
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase.from("districts").select("*").order("name", { ascending: true }),
@@ -72,6 +76,14 @@ export default async function DashboardPage() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200),
+    supabase
+      .from("contacts")
+      .select("*")
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("internal_tasks")
+      .select("*")
+      .order("due_date", { ascending: true }),
   ]);
 
   const currentUser = {
@@ -95,6 +107,8 @@ export default async function DashboardPage() {
       initialProgrammes={(programmes as Programme[]) ?? []}
       initialDocuments={(documents as MouDocument[]) ?? []}
       initialCommunicationLogs={(communicationLogs as CommunicationLog[]) ?? []}
+      initialContacts={(contacts as Contact[]) ?? []}
+      initialTasks={(internalTasks as InternalTask[]) ?? []}
       profiles={(profiles as Profile[]) ?? []}
     />
   );

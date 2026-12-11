@@ -31,16 +31,21 @@ import {
   HelpCircle,
   Menu,
   X,
+  CalendarDays,
+  CheckSquare,
+  Contact2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type {
   ActivityLog,
   CommunicationLog,
+  Contact,
   District,
   DistrictStatus,
   ExpansionTarget,
   FollowUp,
   Institution,
+  InternalTask,
   MouDocument,
   Profile,
   Programme,
@@ -84,16 +89,27 @@ import {
 import { createMouDocument, deleteMouDocument } from "@/actions/documents";
 import { logCommunication } from "@/actions/communications";
 import { updateMemberRole } from "@/actions/team";
+import {
+  bulkAssignContacts,
+  bulkMoveContactStage,
+  createContact,
+  deleteContact,
+  updateContact,
+} from "@/actions/contacts";
+import { createInternalTask, toggleInternalTask } from "@/actions/tasks";
 import type {
   CommunicationInput,
+  ContactInput,
   DocumentInput,
   InstitutionInput,
+  InternalTaskInput,
   ProgrammeInput,
   TargetInput,
 } from "@/lib/validators/institution";
 import { Slide } from "@animate-ui/react/primitives/effects/slide";
 import { KpiStrip } from "./KpiStrip";
 import { CommandSearch } from "./CommandSearch";
+import { QuickAddModal } from "./QuickAddModal";
 import { HighlightPill } from "../ui/motion-primitives";
 import { DistrictDrawer } from "../map/DistrictDrawer";
 import { KanbanBoard } from "../pipeline/KanbanBoard";
@@ -102,6 +118,9 @@ import { CsvImportModal } from "../directory/CsvImportModal";
 import { PerformanceView } from "../performance/PerformanceView";
 import { ProgrammesView } from "../programmes/ProgrammesView";
 import { TeamView } from "../team/TeamView";
+import { ContactsView } from "../contacts/ContactsView";
+import { CalendarView } from "../calendar/CalendarView";
+import { FollowUpTasksView } from "../tasks/FollowUpTasksView";
 import { InstitutionFormModal } from "../institutions/InstitutionFormModal";
 import { OnboardingWizard } from "../onboarding/OnboardingWizard";
 
@@ -117,7 +136,10 @@ const TamilNaduMap = dynamic(() => import("../map/TamilNaduMap"), {
 type NavSection =
   | "dashboard"
   | "explore"
+  | "contacts"
   | "pipeline"
+  | "calendar"
+  | "tasks"
   | "programmes"
   | "directory"
   | "activities"
@@ -142,6 +164,8 @@ interface TrackerWorkspaceProps {
   initialProgrammes: Programme[];
   initialDocuments: MouDocument[];
   initialCommunicationLogs: CommunicationLog[];
+  initialContacts: Contact[];
+  initialTasks: InternalTask[];
   profiles: Profile[];
 }
 
@@ -157,6 +181,8 @@ export function TrackerWorkspace({
   initialProgrammes,
   initialDocuments,
   initialCommunicationLogs,
+  initialContacts,
+  initialTasks,
   profiles: initialProfiles,
 }: TrackerWorkspaceProps) {
   const router = useRouter();
@@ -172,6 +198,8 @@ export function TrackerWorkspace({
   const [commLogs, setCommLogs] = useState<CommunicationLog[]>(
     initialCommunicationLogs
   );
+  const [contacts, setContacts] = useState<Contact[]>(initialContacts);
+  const [tasks, setTasks] = useState<InternalTask[]>(initialTasks);
   const [profiles, setProfiles] = useState<Profile[]>(initialProfiles);
 
   useEffect(() => setDistricts(initialDistricts), [initialDistricts]);
@@ -182,6 +210,8 @@ export function TrackerWorkspace({
   useEffect(() => setProgrammes(initialProgrammes), [initialProgrammes]);
   useEffect(() => setDocuments(initialDocuments), [initialDocuments]);
   useEffect(() => setCommLogs(initialCommunicationLogs), [initialCommunicationLogs]);
+  useEffect(() => setContacts(initialContacts), [initialContacts]);
+  useEffect(() => setTasks(initialTasks), [initialTasks]);
   useEffect(() => setProfiles(initialProfiles), [initialProfiles]);
 
   // Supabase Realtime sync
@@ -311,6 +341,43 @@ export function TrackerWorkspace({
           }
         }
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "contacts" },
+        (payload) => {
+          if (payload.eventType === "INSERT" && payload.new) {
+            const inserted = payload.new as Contact;
+            setContacts((prev) =>
+              prev.some((c) => c.id === inserted.id) ? prev : [inserted, ...prev]
+            );
+          } else if (payload.eventType === "UPDATE" && payload.new) {
+            const updated = payload.new as Contact;
+            setContacts((prev) =>
+              prev.map((c) => (c.id === updated.id ? updated : c))
+            );
+          } else if (payload.eventType === "DELETE" && payload.old) {
+            const deletedId = (payload.old as { id: string }).id;
+            setContacts((prev) => prev.filter((c) => c.id !== deletedId));
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "internal_tasks" },
+        (payload) => {
+          if (payload.eventType === "INSERT" && payload.new) {
+            const inserted = payload.new as InternalTask;
+            setTasks((prev) =>
+              prev.some((t) => t.id === inserted.id) ? prev : [...prev, inserted]
+            );
+          } else if (payload.eventType === "UPDATE" && payload.new) {
+            const updated = payload.new as InternalTask;
+            setTasks((prev) =>
+              prev.map((t) => (t.id === updated.id ? updated : t))
+            );
+          }
+        }
+      )
       .subscribe();
 
     return () => {
@@ -335,6 +402,8 @@ export function TrackerWorkspace({
     null
   );
   const [modalOpen, setModalOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
 
@@ -723,6 +792,80 @@ export function TrackerWorkspace({
     router.refresh();
   }
 
+  async function handleCreateContact(input: ContactInput) {
+    const res = await createContact(input);
+    if (!res.ok) return res;
+    setContacts((prev) => [res.data, ...prev]);
+    showToast("success", `Added contact ${res.data.name}`);
+    router.refresh();
+    return { ok: true };
+  }
+
+  async function handleUpdateContact(id: string, input: Partial<ContactInput>) {
+    const res = await updateContact(id, input);
+    if (!res.ok) return res;
+    setContacts((prev) => prev.map((c) => (c.id === id ? res.data : c)));
+    showToast("success", `Updated ${res.data.name}`);
+    router.refresh();
+    return { ok: true };
+  }
+
+  async function handleBulkAssignContacts(ids: string[], assignedTo: string) {
+    const res = await bulkAssignContacts(ids, assignedTo);
+    if (!res.ok) {
+      showToast("error", res.error);
+      return;
+    }
+    setContacts((prev) =>
+      prev.map((c) => (ids.includes(c.id) ? { ...c, assigned_to: assignedTo } : c))
+    );
+    showToast("success", `Assigned ${ids.length} contact(s).`);
+    router.refresh();
+  }
+
+  async function handleBulkMoveContactStage(ids: string[], stage: number) {
+    const res = await bulkMoveContactStage(ids, stage);
+    if (!res.ok) {
+      showToast("error", res.error);
+      return;
+    }
+    setContacts((prev) =>
+      prev.map((c) => (ids.includes(c.id) ? { ...c, pipeline_stage: stage } : c))
+    );
+    showToast("success", `Moved ${ids.length} contact(s) to Stage ${stage}.`);
+    router.refresh();
+  }
+
+  async function handleDeleteContact(id: string) {
+    const res = await deleteContact(id);
+    if (!res.ok) {
+      showToast("error", res.error);
+      return;
+    }
+    setContacts((prev) => prev.filter((c) => c.id !== id));
+    showToast("success", "Contact deleted.");
+    router.refresh();
+  }
+
+  async function handleCreateTask(input: InternalTaskInput) {
+    const res = await createInternalTask(input);
+    if (!res.ok) return res;
+    setTasks((prev) => [...prev, res.data]);
+    showToast("success", `Created task "${res.data.title}"`);
+    router.refresh();
+    return { ok: true };
+  }
+
+  async function handleToggleTask(id: string, completed: boolean) {
+    const res = await toggleInternalTask(id, completed);
+    if (!res.ok) {
+      showToast("error", res.error);
+      return;
+    }
+    setTasks((prev) => prev.map((t) => (t.id === id ? res.data : t)));
+    router.refresh();
+  }
+
   function handleExportExploreCsv() {
     const headers = [
       "Institution",
@@ -754,10 +897,19 @@ export function TrackerWorkspace({
     id: NavSection;
     label: string;
     icon: typeof LayoutDashboard;
+    badge?: number;
   }[] = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "explore", label: "Districts & Map", icon: MapPin },
+    { id: "contacts", label: "All Contacts", icon: Contact2 },
     { id: "pipeline", label: "Pipeline", icon: Kanban },
+    { id: "calendar", label: "Calendar", icon: CalendarDays },
+    {
+      id: "tasks",
+      label: "Follow-up Tasks",
+      icon: CheckSquare,
+      badge: pendingFollowUps.length,
+    },
     { id: "programmes", label: "Programmes", icon: GraduationCap },
     { id: "directory", label: "MoUs & Directory", icon: FileText },
     { id: "activities", label: "Activities", icon: Activity },
@@ -832,7 +984,14 @@ export function TrackerWorkspace({
                 )}
                 <Icon className="relative z-10 h-4 w-4 shrink-0" />
                 {!sidebarCollapsed && (
-                  <span className="relative z-10 truncate">{item.label}</span>
+                  <span className="relative z-10 flex flex-1 items-center justify-between truncate">
+                    <span className="truncate">{item.label}</span>
+                    {typeof item.badge === "number" && item.badge > 0 && (
+                      <span className="ml-2 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                        {item.badge}
+                      </span>
+                    )}
+                  </span>
                 )}
               </button>
             );
@@ -956,12 +1115,9 @@ export function TrackerWorkspace({
             {canEdit && (
               <button
                 type="button"
-                onClick={() => {
-                  setEditingInstitution(null);
-                  setModalDistrictId(selectedDistrictId ?? "chennai");
-                  setModalOpen(true);
-                }}
-                aria-label="Quick add institution"
+                onClick={() => setQuickAddOpen(true)}
+                aria-label="Quick add record"
+                title="Quick Add Record"
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-900 text-white shadow-xs hover:bg-emerald-800"
               >
                 <Plus className="h-4 w-4" />
@@ -978,19 +1134,62 @@ export function TrackerWorkspace({
               <HelpCircle className="h-4 w-4" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveNav("dashboard")}
-              aria-label="Pending follow-ups"
-              className="relative rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
-            >
-              <Bell className="h-4 w-4" />
-              {pendingFollowUps.length > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-                  {pendingFollowUps.length}
-                </span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label="Pending follow-ups"
+                className="relative rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                <Bell className="h-4 w-4" />
+                {pendingFollowUps.length > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                    {pendingFollowUps.length}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="tk-glass-strong absolute right-0 top-10 z-50 w-72 rounded-xl p-3 text-xs shadow-xl">
+                  <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
+                    <span className="font-semibold text-slate-900">
+                      Reminders ({pendingFollowUps.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        setActiveNav("tasks");
+                      }}
+                      className="font-medium text-emerald-900 hover:underline"
+                    >
+                      View All →
+                    </button>
+                  </div>
+                  {pendingFollowUps.length === 0 ? (
+                    <p className="py-4 text-center text-slate-500">
+                      All caught up! No pending reminders.
+                    </p>
+                  ) : (
+                    <ul className="mt-2 max-h-60 space-y-1.5 overflow-y-auto">
+                      {pendingFollowUps.slice(0, 5).map((fu) => (
+                        <li
+                          key={fu.id}
+                          className="rounded-lg bg-white/70 px-2.5 py-2"
+                        >
+                          <div className="truncate font-medium text-slate-900">
+                            {institutions.find((i) => i.id === fu.institution_id)?.name ?? "College"}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {formatDateShort(fu.scheduled_date)} • {fu.notes}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
-            </button>
+            </div>
 
             <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 sm:flex">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
@@ -1601,6 +1800,46 @@ export function TrackerWorkspace({
             </div>
           )}
 
+          {activeNav === "contacts" && (
+            <ContactsView
+              contacts={contacts}
+              institutions={institutions}
+              districts={districts}
+              profiles={profiles}
+              userRole={currentUser.role}
+              onCreateContact={handleCreateContact}
+              onUpdateContact={handleUpdateContact}
+              onBulkAssign={handleBulkAssignContacts}
+              onBulkMoveStage={handleBulkMoveContactStage}
+              onDeleteContact={handleDeleteContact}
+            />
+          )}
+
+          {activeNav === "calendar" && (
+            <CalendarView
+              followUps={followUps}
+              programmes={programmes}
+              institutions={institutions}
+              districts={districts}
+              userRole={currentUser.role}
+              onCompleteFollowUp={handleCompleteFollowUp}
+            />
+          )}
+
+          {activeNav === "tasks" && (
+            <FollowUpTasksView
+              followUps={followUps}
+              tasks={tasks}
+              institutions={institutions}
+              districts={districts}
+              profiles={profiles}
+              userRole={currentUser.role}
+              onCompleteFollowUp={handleCompleteFollowUp}
+              onCreateTask={handleCreateTask}
+              onToggleTask={handleToggleTask}
+            />
+          )}
+
           {activeNav === "pipeline" && (
             <KanbanBoard
               districts={districts}
@@ -1737,6 +1976,24 @@ export function TrackerWorkspace({
 
       {/* First-Time User Onboarding Wizard */}
       <OnboardingWizard open={wizardOpen} onClose={handleCloseWizard} />
+
+      {/* Unified Quick Add Modal */}
+      <QuickAddModal
+        open={quickAddOpen}
+        institutions={institutions}
+        districts={districts}
+        profiles={profiles}
+        onClose={() => setQuickAddOpen(false)}
+        onOpenNewCollege={() => {
+          setEditingInstitution(null);
+          setModalDistrictId(selectedDistrictId ?? "chennai");
+          setModalOpen(true);
+        }}
+        onCreateContact={handleCreateContact}
+        onCreateFollowUp={handleCreateFollowUp}
+        onLogCommunication={handleLogCommunication}
+        onCreateTask={handleCreateTask}
+      />
 
       {/* Viewport-Safe Add/Edit Modal */}
       <InstitutionFormModal

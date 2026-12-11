@@ -136,3 +136,40 @@ export const communicationSchema = z.object({
 });
 
 export type CommunicationInput = z.infer<typeof communicationSchema>;
+
+export const contactSchema = z.object({
+  institution_id: z.string().uuid("Select a valid institution"),
+  district_id: z.string().min(1, "District is required"),
+  name: z.string().trim().min(2, "Contact name is required"),
+  designation: z.string().trim().min(1).default("HOD"),
+  department: z.string().trim().min(1).default("CSE"),
+  mobile: optionalString,
+  whatsapp: optionalString,
+  email: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .refine(
+      (val) => !val || z.string().email().safeParse(val).success,
+      "Enter a valid email address"
+    )
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  priority: z.enum(["High", "Medium", "Low"]).default("Medium"),
+  pipeline_stage: z.coerce.number().int().min(1).max(9).default(1),
+  assigned_to: optionalString,
+  next_followup_date: optionalDate,
+  notes: optionalString,
+});
+
+export type ContactInput = z.infer<typeof contactSchema>;
+
+export const internalTaskSchema = z.object({
+  title: z.string().trim().min(2, "Task title is required"),
+  description: optionalString,
+  due_date: z.string().min(1, "Due date is required"),
+  priority: z.enum(["high", "medium", "low"]).default("medium"),
+  assigned_to: optionalString,
+});
+
+export type InternalTaskInput = z.infer<typeof internalTaskSchema>;
