@@ -34,6 +34,7 @@ import {
   CalendarDays,
   CheckSquare,
   Contact2,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -119,6 +120,7 @@ import { CsvImportModal } from "../directory/CsvImportModal";
 import { PerformanceView } from "../performance/PerformanceView";
 import { ProgrammesView } from "../programmes/ProgrammesView";
 import { TeamView } from "../team/TeamView";
+import { SettingsView } from "../settings/SettingsView";
 import { ActivitiesView } from "../activities/ActivitiesView";
 import { ContactsView } from "../contacts/ContactsView";
 import { CalendarView } from "../calendar/CalendarView";
@@ -146,7 +148,8 @@ type NavSection =
   | "directory"
   | "activities"
   | "performance"
-  | "team";
+  | "team"
+  | "settings";
 
 type SplitViewMode = "split" | "list";
 type SortMode = "newest" | "value_desc" | "name_asc";
@@ -927,10 +930,11 @@ export function TrackerWorkspace({
       badge: pendingFollowUps.length,
     },
     { id: "programmes", label: "Programmes", icon: GraduationCap },
-    { id: "directory", label: "MoUs & Directory", icon: FileText },
-    { id: "activities", label: "Activities", icon: Activity },
-    { id: "performance", label: "Performance", icon: BarChart3 },
+    { id: "directory", label: "College Directory", icon: FileText },
+    { id: "activities", label: "Activities & Notes", icon: Activity },
+    { id: "performance", label: "Reports & Analytics", icon: BarChart3 },
     { id: "team", label: "Team & Roles", icon: Users },
+    { id: "settings", label: "Settings", icon: SettingsIcon },
   ];
 
   const initials = currentUser.fullName
@@ -1955,6 +1959,8 @@ export function TrackerWorkspace({
             <PerformanceView
               districts={districts}
               institutions={institutions}
+              profiles={profiles}
+              followUps={followUps}
               target={target}
               userRole={currentUser.role}
               onOpenDistrict={(id) => setSelectedDistrictId(id)}
@@ -1964,6 +1970,17 @@ export function TrackerWorkspace({
 
           {activeNav === "team" && (
             <TeamView
+              profiles={profiles}
+              institutions={institutions}
+              followUps={followUps}
+              currentUserId={currentUser.id}
+              userRole={currentUser.role}
+              onChangeRole={handleChangeMemberRole}
+            />
+          )}
+
+          {activeNav === "settings" && (
+            <SettingsView
               profiles={profiles}
               institutions={institutions}
               followUps={followUps}

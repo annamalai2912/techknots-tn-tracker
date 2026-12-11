@@ -5,17 +5,24 @@ import { Download, SlidersHorizontal, ArrowUpRight, Loader2, Printer } from "luc
 import type {
   District,
   ExpansionTarget,
+  FollowUp,
   Institution,
+  Profile,
   UserRole,
 } from "@/types/database";
 import { DISTRICT_STATUS_META } from "@/lib/constants/districts";
 import { buildCsv, formatInr } from "@/lib/utils/format";
-import { computeDistrictPerformance } from "@/lib/utils/kpi";
+import {
+  computeCoordinatorLeaderboard,
+  computeDistrictPerformance,
+} from "@/lib/utils/kpi";
 import type { TargetInput } from "@/lib/validators/institution";
 
 interface PerformanceViewProps {
   districts: District[];
   institutions: Institution[];
+  profiles?: Profile[];
+  followUps?: FollowUp[];
   target: ExpansionTarget | null;
   userRole: UserRole;
   onOpenDistrict: (districtId: string) => void;
@@ -25,6 +32,8 @@ interface PerformanceViewProps {
 export function PerformanceView({
   districts,
   institutions,
+  profiles = [],
+  followUps = [],
   target,
   userRole,
   onOpenDistrict,
@@ -49,6 +58,29 @@ export function PerformanceView({
   const rows = useMemo(
     () => computeDistrictPerformance(districts, institutions),
     [districts, institutions]
+  );
+
+  const maturityBars = useMemo(() => {
+    const p4 = institutions.filter((i) => i.pipeline_stage === 1).length;
+    const p3 = institutions.filter(
+      (i) => i.pipeline_stage >= 2 && i.pipeline_stage <= 3
+    ).length;
+    const p2 = institutions.filter(
+      (i) => i.pipeline_stage >= 4 && i.pipeline_stage <= 6
+    ).length;
+    const p1 = institutions.filter((i) => i.pipeline_stage >= 7).length;
+    const max = Math.max(1, p4, p3, p2, p1);
+    return [
+      { label: "P4 (Early Outreach)", count: p4, color: "bg-slate-400", pct: Math.round((p4 / max) * 100) },
+      { label: "P3 (Nurturing)", count: p3, color: "bg-sky-600", pct: Math.round((p3 / max) * 100) },
+      { label: "P2 (Warm Discussion)", count: p2, color: "bg-amber-600", pct: Math.round((p2 / max) * 100) },
+      { label: "P1 (MoU Signed / Active)", count: p1, color: "bg-emerald-800", pct: Math.round((p1 / max) * 100) },
+    ];
+  }, [institutions]);
+
+  const staffPerf = useMemo(
+    () => computeCoordinatorLeaderboard(profiles, institutions, followUps),
+    [profiles, institutions, followUps]
   );
 
   function handleExportCsv() {
@@ -220,6 +252,76 @@ export function PerformanceView({
           </div>
         </form>
       )}
+
+      {/* Executive Analytics: Maturity Funnel + Staff Performance */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="tk-glass-card rounded-xl p-4">
+          <h3 className="text-sm font-semibold text-slate-900">
+            Pipeline Maturity Funnel
+          </h3>
+          <p className="text-[11px] text-slate-500">
+            Progression from Early Outreach (P4) to Signed Partnerships (P1)
+          </p>
+          <div className="mt-3 space-y-2.5">
+            {maturityBars.map((b) => (
+              <div key={b.label} className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span className="font-medium text-slate-700">{b.label}</span>
+                  <span className="font-semibold tabular-nums text-slate-900">
+                    {b.count}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+                  <div
+                    className={`h-full rounded-full ${b.color}`}
+                    style={{ width: `${b.count > 0 ? Math.max(6, b.pct) : 0}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="tk-glass-card rounded-xl p-4">
+          <h3 className="text-sm font-semibold text-slate-900">
+            Business Development Staff Performance
+          </h3>
+          <p className="text-[11px] text-slate-500">
+            Assigned colleges, MoU conversions, and pending follow-ups per team member
+          </p>
+          <div className="mt-3 space-y-2">
+            {staffPerf.slice(0, 4).map((s) => (
+              <div
+                key={s.profile.id}
+                className="flex items-center justify-between rounded-lg border border-slate-200/70 bg-white/70 px-3 py-2 text-xs"
+              >
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    {s.profile.full_name}
+                  </div>
+                  <div className="text-[10px] capitalize text-slate-500">
+                    {s.profile.role}
+                  </div>
+                </div>
+                <div className="flex items-center gap-4 text-right tabular-nums">
+                  <div>
+                    <div className="text-[10px] text-slate-500">Assigned</div>
+                    <div className="font-bold text-slate-900">
+                      {s.assignedInstitutions}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500">MoUs</div>
+                    <div className="font-bold text-emerald-800">
+                      {s.signedMous}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
 
       {/* Mobile Cards */}
       <div className="space-y-2.5 md:hidden">
