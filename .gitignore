@@ -23,6 +23,9 @@ yarn-error.log*
 .env
 .env*.local
 
+# Keep local Supabase SQL migrations out of GitHub
+/supabase
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
