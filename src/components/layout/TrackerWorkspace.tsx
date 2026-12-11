@@ -28,6 +28,7 @@ import {
   Users,
   Upload,
   AlertTriangle,
+  HelpCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -100,6 +101,7 @@ import { PerformanceView } from "../performance/PerformanceView";
 import { ProgrammesView } from "../programmes/ProgrammesView";
 import { TeamView } from "../team/TeamView";
 import { InstitutionFormModal } from "../institutions/InstitutionFormModal";
+import { OnboardingWizard } from "../onboarding/OnboardingWizard";
 
 const TamilNaduMap = dynamic(() => import("../map/TamilNaduMap"), {
   ssr: false,
@@ -331,6 +333,27 @@ export function TrackerWorkspace({
   );
   const [modalOpen, setModalOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const key = `tk_onboarding_seen_${currentUser.id}`;
+      if (!window.localStorage.getItem(key)) {
+        setWizardOpen(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [currentUser.id]);
+
+  function handleCloseWizard() {
+    setWizardOpen(false);
+    try {
+      window.localStorage.setItem(`tk_onboarding_seen_${currentUser.id}`, "1");
+    } catch {
+      // Ignore storage access errors
+    }
+  }
   const [modalDistrictId, setModalDistrictId] = useState<string | null>(null);
   const [editingInstitution, setEditingInstitution] =
     useState<Institution | null>(null);
@@ -855,6 +878,16 @@ export function TrackerWorkspace({
                 <Plus className="h-4 w-4" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setWizardOpen(true)}
+              aria-label="Open quick start guide"
+              title="Quick Start Guide"
+              className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-emerald-900"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </button>
 
             <button
               type="button"
@@ -1610,6 +1643,9 @@ export function TrackerWorkspace({
         onClose={() => setImportOpen(false)}
         onImport={handleBulkImport}
       />
+
+      {/* First-Time User Onboarding Wizard */}
+      <OnboardingWizard open={wizardOpen} onClose={handleCloseWizard} />
 
       {/* Viewport-Safe Add/Edit Modal */}
       <InstitutionFormModal

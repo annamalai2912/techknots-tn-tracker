@@ -6,13 +6,13 @@ import {
   MessageSquare,
   PhoneOutgoing,
   HelpCircle,
+  XCircle,
   Building2,
   Award,
   IndianRupee,
   TrendingUp,
 } from "lucide-react";
 import { CountingNumber } from "@animate-ui/react/primitives/texts/counting-number";
-import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
 import { Slide } from "@animate-ui/react/primitives/effects/slide";
 import type { ExpansionTarget } from "@/types/database";
 import type { KpiSummary } from "@/lib/utils/kpi";
@@ -38,7 +38,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       labelClass: "text-emerald-100",
       iconClass: "text-emerald-200",
       Icon: TrendingUp,
-      useSliding: false,
     },
     {
       label: "MoU Signed",
@@ -47,7 +46,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-emerald-700",
       Icon: FileCheck2,
-      useSliding: true,
     },
     {
       label: "Discussion",
@@ -56,7 +54,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-amber-600",
       Icon: MessageSquare,
-      useSliding: true,
     },
     {
       label: "Contacted",
@@ -65,7 +62,14 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-sky-600",
       Icon: PhoneOutgoing,
-      useSliding: true,
+    },
+    {
+      label: "Not Signed",
+      number: kpis.notSignedDistricts,
+      sub: "Declined / lapsed",
+      accent: "tk-glass-card text-slate-900",
+      iconClass: "text-red-600",
+      Icon: XCircle,
     },
     {
       label: "Not Verified",
@@ -74,7 +78,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-slate-400",
       Icon: HelpCircle,
-      useSliding: true,
     },
     {
       label: "Institutions",
@@ -83,7 +86,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-emerald-800",
       Icon: Building2,
-      useSliding: true,
     },
     {
       label: "Signed MoUs",
@@ -93,7 +95,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-emerald-700",
       Icon: MapPin,
-      useSliding: true,
     },
     {
       label: "CoEs",
@@ -103,7 +104,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-violet-600",
       Icon: Award,
-      useSliding: true,
     },
     {
       label: "Pipeline Value",
@@ -114,7 +114,6 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
       accent: "tk-glass-card text-slate-900",
       iconClass: "text-emerald-800",
       Icon: IndianRupee,
-      useSliding: false,
     },
   ];
 
@@ -130,7 +129,7 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
             key={item.label}
             direction="up"
             offset={14}
-            delay={idx * 40}
+            delay={idx * 35}
             className={`tk-spatial-card rounded-xl border px-3.5 py-3 shadow-2xs ${item.accent}`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -145,20 +144,12 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
             </div>
             <div className="mt-1 flex items-baseline gap-0.5 truncate text-xl font-bold tracking-tight tabular-nums">
               {item.prefix && <span>{item.prefix}</span>}
-              {item.useSliding ? (
-                <SlidingNumber
-                  number={item.number}
-                  fromNumber={0}
-                  thousandSeparator={item.thousandSeparator}
-                />
-              ) : (
-                <CountingNumber
-                  number={item.number}
-                  fromNumber={0}
-                  decimalPlaces={item.decimalPlaces ?? 0}
-                  thousandSeparator={item.thousandSeparator}
-                />
-              )}
+              <CountingNumber
+                number={item.number}
+                fromNumber={0}
+                decimalPlaces={item.decimalPlaces ?? 0}
+                thousandSeparator={item.thousandSeparator}
+              />
               {item.suffix && (
                 <span className="text-sm font-semibold opacity-80">
                   {item.suffix}
