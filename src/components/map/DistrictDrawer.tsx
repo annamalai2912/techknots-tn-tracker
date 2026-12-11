@@ -14,6 +14,7 @@ import {
   Upload,
   ExternalLink,
   Trash2,
+  Download,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -34,7 +35,7 @@ import {
   DISTRICT_STATUS_META,
   PIPELINE_STAGES,
 } from "@/lib/constants/districts";
-import { formatDateShort, formatInr, isOverdue } from "@/lib/utils/format";
+import { buildCsv, formatDateShort, formatInr, isOverdue } from "@/lib/utils/format";
 
 interface DistrictDrawerProps {
   district: District | null;
@@ -196,6 +197,41 @@ export function DistrictDrawer({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const headers = [
+                  "Institution",
+                  "Type",
+                  "Contact Person",
+                  "Stage",
+                  "MoU Status",
+                  "Est. Value (INR)",
+                ];
+                const rows = districtInstitutions.map((i) => [
+                  i.name,
+                  i.institution_type,
+                  i.contact_person,
+                  i.pipeline_stage,
+                  i.mou_status,
+                  i.est_value_inr,
+                ]);
+                const csv = buildCsv(headers, rows);
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `${district.id}-colleges.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              aria-label="Export district CSV"
+              title="Export District CSV"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              CSV
+            </button>
             {canEdit && (
               <button
                 type="button"

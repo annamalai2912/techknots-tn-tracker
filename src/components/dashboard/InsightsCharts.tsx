@@ -3,7 +3,10 @@
 import { useMemo } from "react";
 import type { District, Institution, Programme } from "@/types/database";
 import { formatInr } from "@/lib/utils/format";
-import { computeRegionSummaries } from "@/lib/utils/kpi";
+import {
+  computeMonthlyRevenueTrend,
+  computeRegionSummaries,
+} from "@/lib/utils/kpi";
 
 interface InsightsChartsProps {
   districts: District[];
@@ -100,6 +103,16 @@ export function InsightsCharts({
   }, [programmes]);
 
   const maxCatCount = Math.max(1, ...categoryStats.map((c) => c.count));
+
+  // 5. 6-Month Invoiced vs Collected Revenue Trend
+  const monthlyTrend = useMemo(
+    () => computeMonthlyRevenueTrend(programmes),
+    [programmes]
+  );
+  const maxMonthRev = Math.max(
+    1,
+    ...monthlyTrend.map((m) => Math.max(m.invoicedInr, m.collectedInr))
+  );
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -274,6 +287,56 @@ export function InsightsCharts({
             );
           })}
         </div>
+      </div>
+
+      {/* Chart 5: Monthly Invoiced vs Collected Revenue Trend */}
+      <div className="tk-glass-card rounded-xl p-4 lg:col-span-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Monthly Revenue &amp; Collection Trend
+          </h2>
+          <div className="flex items-center gap-3 text-[11px] text-slate-600">
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-xs bg-amber-500" />
+              Invoiced
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-xs bg-emerald-800" />
+              Collected
+            </span>
+          </div>
+        </div>
+        {monthlyTrend.length === 0 ? (
+          <p className="mt-4 text-xs text-slate-500">
+            Schedule programmes with invoiced/collected amounts to view monthly revenue trends.
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
+            {monthlyTrend.map((m) => {
+              const invH = Math.max(8, Math.round((m.invoicedInr / maxMonthRev) * 100));
+              const colH = Math.max(8, Math.round((m.collectedInr / maxMonthRev) * 100));
+              return (
+                <div key={m.month} className="flex flex-col items-center gap-1.5">
+                  <div className="flex h-28 w-full items-end justify-center gap-1.5 rounded-lg bg-slate-100/80 p-2">
+                    <div
+                      title={`Invoiced: ${formatInr(m.invoicedInr)}`}
+                      className="w-4 rounded-t bg-amber-500"
+                      style={{ height: `${invH}%` }}
+                    />
+                    <div
+                      title={`Collected: ${formatInr(m.collectedInr)}`}
+                      className="w-4 rounded-t bg-emerald-800"
+                      style={{ height: `${colH}%` }}
+                    />
+                  </div>
+                  <span className="text-[11px] font-medium tabular-nums text-slate-700">
+                    {m.month}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

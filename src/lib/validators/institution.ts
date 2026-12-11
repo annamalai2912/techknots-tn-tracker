@@ -105,6 +105,8 @@ export const programmeSchema = z.object({
   status: z.enum(["scheduled", "ongoing", "completed", "cancelled"]),
   invoiced_inr: z.coerce.number().min(0).default(0),
   collected_inr: z.coerce.number().min(0).default(0),
+  rating: z.coerce.number().min(1).max(5).optional().nullable(),
+  feedback_notes: optionalString,
 });
 
 export type ProgrammeInput = z.infer<typeof programmeSchema>;

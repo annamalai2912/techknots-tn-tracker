@@ -29,6 +29,21 @@ export async function createInstitution(
     return { ok: false, error: "Authentication required." };
   }
 
+  // Duplicate college guard within same district
+  const { data: existing } = await supabase
+    .from("institutions")
+    .select("id")
+    .eq("district_id", parsed.data.district_id)
+    .ilike("name", parsed.data.name.trim())
+    .maybeSingle();
+
+  if (existing) {
+    return {
+      ok: false,
+      error: `"${parsed.data.name}" is already registered in this district.`,
+    };
+  }
+
   const payload = {
     ...parsed.data,
     created_by: user.id,
@@ -225,4 +240,57 @@ export async function bulkImportInstitutions(
 
   revalidatePath("/");
   return { ok: true, data: data as Institution[] };
+}
+
+export async function extendMouExpiry(
+  id: string,
+  years: number
+): Promise<ActionResult<Institution>> {
+  if (![1, 2, 3].includes(years)) {
+    return { ok: false, error: "Extension must be 1, 2, or 3 years." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "Authentication required." };
+
+  const { data: current } = await supabase
+    .from("institutions")
+    .select("name, district_id, mou_expiry_date")
+    .eq("id", id)
+    .single();
+
+  if (!current) return { ok: false, error: "Institution not found." };
+
+  const baseDate = current.mou_expiry_date
+    ? new Date(current.mou_expiry_date)
+    : new Date();
+  if (baseDate < new Date()) baseDate.setTime(Date.now());
+  baseDate.setFullYear(baseDate.getFullYear() + years);
+  const newExpiry = baseDate.toISOString().slice(0, 10);
+
+  const { data, error } = await supabase
+    .from("institutions")
+    .update({ mou_expiry_date: newExpiry, mou_status: "signed" })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "Failed to extend MoU." };
+  }
+
+  await supabase.from("activity_logs").insert({
+    district_id: current.district_id,
+    institution_id: id,
+    actor_id: user.id,
+    action_type: "mou_renewed",
+    summary: `Extended MoU for ${current.name} by ${years} year(s) to ${newExpiry}`,
+  });
+
+  revalidatePath("/");
+  return { ok: true, data: data as Institution };
 }

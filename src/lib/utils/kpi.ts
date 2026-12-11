@@ -332,12 +332,16 @@ export interface TrainerUtilization {
   programmes: number;
   students: number;
   collectedInr: number;
+  avgRating: number | null;
 }
 
 export function computeTrainerUtilization(
   programmes: Programme[]
 ): TrainerUtilization[] {
-  const map = new Map<string, TrainerUtilization>();
+  const map = new Map<
+    string,
+    TrainerUtilization & { ratingSum: number; ratingCount: number }
+  >();
   for (const p of programmes) {
     if (p.status === "cancelled") continue;
     const key = p.trainer_name?.trim() || "Unassigned";
@@ -346,13 +350,75 @@ export function computeTrainerUtilization(
       programmes: 0,
       students: 0,
       collectedInr: 0,
+      avgRating: null,
+      ratingSum: 0,
+      ratingCount: 0,
     };
     cur.programmes += 1;
     cur.students += p.students_count;
     cur.collectedInr += Number(p.collected_inr || 0);
+    if (typeof p.rating === "number" && p.rating >= 1) {
+      cur.ratingSum += p.rating;
+      cur.ratingCount += 1;
+    }
     map.set(key, cur);
   }
-  return Array.from(map.values()).sort(
-    (a, b) => b.students - a.students || b.collectedInr - a.collectedInr
-  );
+  return Array.from(map.values())
+    .map(({ ratingSum, ratingCount, ...rest }) => ({
+      ...rest,
+      avgRating:
+        ratingCount > 0 ? Number((ratingSum / ratingCount).toFixed(1)) : null,
+    }))
+    .sort((a, b) => b.students - a.students || b.collectedInr - a.collectedInr);
+}
+
+export interface StalledDeal {
+  institution: Institution;
+  daysStale: number;
+}
+
+export function computeStalledDeals(
+  institutions: Institution[],
+  referenceDate: Date = new Date()
+): StalledDeal[] {
+  const now = referenceDate.getTime();
+  const stalled: StalledDeal[] = [];
+  for (const inst of institutions) {
+    if (inst.pipeline_stage < 2 || inst.pipeline_stage >= 7) continue;
+    const refStr = inst.last_followup_date || inst.updated_at;
+    const refTime = new Date(refStr).getTime();
+    if (Number.isNaN(refTime)) continue;
+    const days = Math.floor((now - refTime) / (1000 * 60 * 60 * 24));
+    if (days >= 14) {
+      stalled.push({ institution: inst, daysStale: days });
+    }
+  }
+  return stalled.sort((a, b) => b.daysStale - a.daysStale);
+}
+
+export interface MonthlyRevenuePoint {
+  month: string;
+  invoicedInr: number;
+  collectedInr: number;
+}
+
+export function computeMonthlyRevenueTrend(
+  programmes: Programme[]
+): MonthlyRevenuePoint[] {
+  const map = new Map<string, MonthlyRevenuePoint>();
+  for (const p of programmes) {
+    if (p.status === "cancelled" || !p.start_date) continue;
+    const key = p.start_date.slice(0, 7); // YYYY-MM
+    const cur = map.get(key) ?? {
+      month: key,
+      invoicedInr: 0,
+      collectedInr: 0,
+    };
+    cur.invoicedInr += Number(p.invoiced_inr || 0);
+    cur.collectedInr += Number(p.collected_inr || 0);
+    map.set(key, cur);
+  }
+  return Array.from(map.values())
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .slice(-6);
 }

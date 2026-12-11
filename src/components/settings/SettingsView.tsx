@@ -30,6 +30,16 @@ export function SettingsView({
   const [digestNotif, setDigestNotif] = useState(false);
   const [reminderTiming, setReminderTiming] = useState("30m");
   const [savedNotice, setSavedNotice] = useState(false);
+  const [healthStatus, setHealthStatus] = useState<"idle" | "ok" | "error">("idle");
+
+  async function checkHealth() {
+    try {
+      const res = await fetch("/api/health");
+      setHealthStatus(res.ok ? "ok" : "error");
+    } catch {
+      setHealthStatus("error");
+    }
+  }
 
   const isAdmin = userRole === "admin";
 
@@ -284,30 +294,77 @@ export function SettingsView({
 
       {/* Tab 4: System & Database Info */}
       {tab === "system" && (
-        <div className="tk-glass-card space-y-3 rounded-xl p-5 text-xs">
-          <h2 className="text-sm font-semibold text-slate-900">
-            System &amp; Database Architecture
-          </h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {[
-              ["Application Framework", "Next.js 15 (App Router, React 19, TypeScript)"],
-              ["Database & Auth", "Supabase PostgreSQL 15+ with Row-Level Security"],
-              ["Realtime Engine", "Supabase postgres_changes across 9 live tables"],
-              ["Document Storage", "Supabase Storage (mou-documents bucket)"],
-              ["GIS Boundaries", "Local 38-District Tamil Nadu GeoJSON"],
-              [
-                "Live Record Counts",
-                `${institutions.length} colleges • ${followUps.length} follow-ups • ${profiles.length} users`,
-              ],
-            ].map(([k, v]) => (
-              <div
-                key={k}
-                className="rounded-lg border border-slate-200/70 bg-white/70 p-3"
+        <div className="space-y-4">
+          <div className="tk-glass-card space-y-3 rounded-xl p-5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">
+                System &amp; Database Architecture
+              </h2>
+              <button
+                type="button"
+                onClick={checkHealth}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
-                <div className="text-[11px] font-medium text-slate-500">{k}</div>
-                <div className="mt-0.5 font-semibold text-slate-900">{v}</div>
-              </div>
-            ))}
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    healthStatus === "ok"
+                      ? "bg-emerald-600"
+                      : healthStatus === "error"
+                      ? "bg-red-600"
+                      : "bg-slate-400"
+                  }`}
+                />
+                {healthStatus === "ok"
+                  ? "API Healthy (200 OK)"
+                  : healthStatus === "error"
+                  ? "API Error"
+                  : "Check Live Health"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[
+                ["Application Framework", "Next.js 15 (App Router, React 19, TypeScript)"],
+                ["Database & Auth", "Supabase PostgreSQL 15+ with Row-Level Security"],
+                ["Realtime Engine", "Supabase postgres_changes across 9 live tables"],
+                ["Document Storage", "Supabase Storage (mou-documents bucket)"],
+                ["GIS Boundaries", "Local 38-District Tamil Nadu GeoJSON"],
+                [
+                  "Live Record Counts",
+                  `${institutions.length} colleges • ${followUps.length} follow-ups • ${profiles.length} users`,
+                ],
+              ].map(([k, v]) => (
+                <div
+                  key={k}
+                  className="rounded-lg border border-slate-200/70 bg-white/70 p-3"
+                >
+                  <div className="text-[11px] font-medium text-slate-500">{k}</div>
+                  <div className="mt-0.5 font-semibold text-slate-900">{v}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="tk-glass-card rounded-xl p-5 text-xs">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Keyboard Shortcuts
+            </h3>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {[
+                ["⌘K / Ctrl+K", "Open Global Search across 38 districts & colleges"],
+                ["Esc", "Close active Drawer, Modal, or Guide"],
+                ["Print / PDF", "Export clean board-ready report in Reports & Analytics"],
+              ].map(([key, desc]) => (
+                <div
+                  key={key}
+                  className="rounded-lg border border-slate-200/70 bg-white/70 p-3"
+                >
+                  <kbd className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-800">
+                    {key}
+                  </kbd>
+                  <p className="mt-1.5 text-slate-600">{desc}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

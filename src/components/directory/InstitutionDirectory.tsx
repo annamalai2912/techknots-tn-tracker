@@ -14,7 +14,7 @@ import {
   MOU_STATUS_LABELS,
   PIPELINE_STAGES,
 } from "@/lib/constants/districts";
-import { buildCsv, formatDateShort, formatInr } from "@/lib/utils/format";
+import { buildCsv, formatDateShort, formatInr, isOverdue } from "@/lib/utils/format";
 
 interface InstitutionDirectoryProps {
   districts: District[];
@@ -22,6 +22,8 @@ interface InstitutionDirectoryProps {
   userRole: UserRole;
   onEditInstitution: (institution: Institution) => void;
   onDeleteInstitution: (id: string) => Promise<void>;
+  onViewProfile?: (institution: Institution) => void;
+  onMoveStage?: (id: string, stage: number) => Promise<void>;
 }
 
 export function InstitutionDirectory({
@@ -30,6 +32,8 @@ export function InstitutionDirectory({
   userRole,
   onEditInstitution,
   onDeleteInstitution,
+  onViewProfile,
+  onMoveStage,
 }: InstitutionDirectoryProps) {
   const [search, setSearch] = useState("");
   const [districtFilter, setDistrictFilter] = useState("all");
@@ -241,9 +245,18 @@ export function InstitutionDirectory({
                       {MOU_STATUS_LABELS[inst.mou_status]}
                     </span>
                   </div>
-                  <div className="text-sm font-semibold leading-snug text-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => onViewProfile?.(inst)}
+                    className="block text-left text-sm font-semibold leading-snug text-slate-900 hover:text-emerald-900"
+                  >
                     {inst.name}
-                  </div>
+                    {inst.mou_expiry_date && isOverdue(inst.mou_expiry_date) && (
+                      <span className="ml-1.5 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">
+                        Expired
+                      </span>
+                    )}
+                  </button>
                   <div className="text-[11px] text-slate-500">
                     {districtMap.get(inst.district_id) ?? inst.district_id} •{" "}
                     {inst.contact_person}
@@ -266,6 +279,20 @@ export function InstitutionDirectory({
                     </span>
                   </div>
                   <div className="flex items-center gap-1">
+                    {canEdit && onMoveStage && (
+                      <select
+                        aria-label={`Stage for ${inst.name}`}
+                        value={inst.pipeline_stage}
+                        onChange={(e) => onMoveStage(inst.id, Number(e.target.value))}
+                        className="h-7 rounded border border-slate-200 bg-slate-50 px-1.5 text-[10px] text-slate-700"
+                      >
+                        {PIPELINE_STAGES.map((s) => (
+                          <option key={s.stage} value={s.stage}>
+                            S{s.stage}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     {canEdit && (
                       <button
                         type="button"

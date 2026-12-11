@@ -12,8 +12,10 @@ import {
   computeDistrictPerformance,
   computeFunnelSummary,
   computeKpiSummary,
+  computeMonthlyRevenueTrend,
   computeMouExpiryAlerts,
   computeRegionSummaries,
+  computeStalledDeals,
   computeTrainerUtilization,
 } from "@/lib/utils/kpi";
 import { TN_DISTRICTS } from "@/lib/constants/districts";
@@ -190,6 +192,8 @@ describe("KPI & district performance calculations", () => {
         status: "completed",
         invoiced_inr: 100000,
         collected_inr: 80000,
+        rating: 4.8,
+        feedback_notes: null,
         created_by: null,
         created_at: "2026-12-01T00:00:00Z",
         updated_at: "2026-12-01T00:00:00Z",
@@ -206,6 +210,20 @@ describe("KPI & district performance calculations", () => {
     const trainers = computeTrainerUtilization(programmes);
     expect(trainers).toHaveLength(1);
     expect(trainers[0]?.students).toBe(50);
+    expect(trainers[0]?.avgRating).toBe(4.8);
+
+    const trend = computeMonthlyRevenueTrend(programmes);
+    expect(trend).toHaveLength(1);
+    expect(trend[0]?.month).toBe("2026-12");
+
+    const stalledInst: Institution = {
+      ...institutions[0]!,
+      pipeline_stage: 3,
+      updated_at: "2026-11-01T00:00:00Z",
+    };
+    const stalled = computeStalledDeals([stalledInst], new Date("2026-12-11"));
+    expect(stalled).toHaveLength(1);
+    expect(stalled[0]?.daysStale).toBeGreaterThanOrEqual(14);
 
     const docRes = documentSchema.safeParse({
       institution_id: institutions[0]!.id,

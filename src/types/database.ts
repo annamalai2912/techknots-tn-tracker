@@ -141,6 +141,8 @@ export interface Programme {
   status: ProgrammeStatus;
   invoiced_inr: number;
   collected_inr: number;
+  rating: number | null;
+  feedback_notes: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

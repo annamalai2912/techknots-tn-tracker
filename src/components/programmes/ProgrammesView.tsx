@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Users, IndianRupee, GraduationCap, Loader2, X } from "lucide-react";
+import { Plus, Users, IndianRupee, GraduationCap, Loader2, X, Download, Star } from "lucide-react";
 import { CountingNumber } from "@animate-ui/react/primitives/texts/counting-number";
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
 import type {
@@ -13,7 +13,7 @@ import type {
   UserRole,
 } from "@/types/database";
 import type { ProgrammeInput } from "@/lib/validators/institution";
-import { formatDateShort, formatInr } from "@/lib/utils/format";
+import { buildCsv, formatDateShort, formatInr } from "@/lib/utils/format";
 import { computeTrainerUtilization } from "@/lib/utils/kpi";
 
 interface ProgrammesViewProps {
@@ -69,6 +69,8 @@ export function ProgrammesView({
   const [status, setStatus] = useState<ProgrammeStatus>("scheduled");
   const [invoicedInr, setInvoicedInr] = useState("0");
   const [collectedInr, setCollectedInr] = useState("0");
+  const [rating, setRating] = useState("");
+  const [feedbackNotes, setFeedbackNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -132,6 +134,8 @@ export function ProgrammesView({
         status,
         invoiced_inr: Number(invoicedInr) || 0,
         collected_inr: Number(collectedInr) || 0,
+        rating: rating ? Number(rating) : null,
+        feedback_notes: feedbackNotes || null,
       });
       if (!res.ok) {
         setError(res.error ?? "Failed to create programme.");
@@ -144,6 +148,45 @@ export function ProgrammesView({
     }
   }
 
+  function handleExportProgrammesCsv() {
+    const headers = [
+      "Title",
+      "Category",
+      "Institution",
+      "District",
+      "Trainer",
+      "Students",
+      "Start Date",
+      "Invoiced (INR)",
+      "Collected (INR)",
+      "Balance (INR)",
+      "Rating",
+      "Status",
+    ];
+    const rows = filtered.map((p) => [
+      p.title,
+      p.category,
+      instMap.get(p.institution_id)?.name ?? "",
+      distMap.get(p.district_id) ?? p.district_id,
+      p.trainer_name ?? "",
+      p.students_count,
+      p.start_date,
+      p.invoiced_inr,
+      p.collected_inr,
+      Math.max(0, Number(p.invoiced_inr || 0) - Number(p.collected_inr || 0)),
+      p.rating ?? "",
+      p.status,
+    ]);
+    const csv = buildCsv(headers, rows);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `techknots-programmes-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -152,23 +195,33 @@ export function ProgrammesView({
             Programmes &amp; Delivery
           </h1>
           <p className="text-xs text-slate-500">
-            Track workshops, bootcamps, FDPs, student reach, and invoiced vs. collected revenue
+            Track workshops, bootcamps, FDPs, student reach, ratings, and invoiced vs. collected revenue
           </p>
         </div>
-        {canEdit && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={institutions.length === 0}
-            onClick={() => {
-              setInstitutionId(institutions[0]?.id ?? "");
-              setModalOpen(true);
-            }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-900 px-3.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+            onClick={handleExportProgrammesCsv}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Schedule Programme
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
           </button>
-        )}
+          {canEdit && (
+            <button
+              type="button"
+              disabled={institutions.length === 0}
+              onClick={() => {
+                setInstitutionId(institutions[0]?.id ?? "");
+                setModalOpen(true);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-900 px-3.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Schedule Programme
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Revenue & Delivery Summary Cards */}
@@ -468,8 +521,14 @@ export function ProgrammesView({
                 <div className="mt-1 text-slate-600 tabular-nums">
                   {t.programmes} batches • {t.students} students
                 </div>
-                <div className="mt-1 font-medium tabular-nums text-emerald-700">
-                  {formatInr(t.collectedInr)} collected
+                <div className="mt-1 flex items-center justify-between font-medium tabular-nums text-emerald-700">
+                  <span>{formatInr(t.collectedInr)} collected</span>
+                  {t.avgRating !== null && (
+                    <span className="inline-flex items-center gap-0.5 text-amber-600">
+                      <Star className="h-3 w-3 fill-amber-500" />
+                      {t.avgRating}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
@@ -612,7 +671,7 @@ export function ProgrammesView({
                     className="h-9 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
                   />
                 </div>
-                <div className="col-span-2">
+                <div>
                   <label className="mb-1 block font-medium text-slate-700">
                     Status
                   </label>
@@ -625,6 +684,33 @@ export function ProgrammesView({
                     <option value="ongoing">Ongoing</option>
                     <option value="completed">Completed</option>
                   </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-medium text-slate-700">
+                    Student Rating (1–5)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    step={0.1}
+                    value={rating}
+                    onChange={(e) => setRating(e.target.value)}
+                    placeholder="e.g. 4.8"
+                    className="h-9 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="mb-1 block font-medium text-slate-700">
+                    Batch Feedback Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={feedbackNotes}
+                    onChange={(e) => setFeedbackNotes(e.target.value)}
+                    placeholder="Student & faculty feedback summary..."
+                    className="h-9 w-full rounded-lg border border-slate-300 px-3 text-sm"
+                  />
                 </div>
               </div>
             </div>

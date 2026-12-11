@@ -9,6 +9,7 @@ import { formatDateShort, formatInr } from "@/lib/utils/format";
 interface KanbanBoardProps {
   districts: District[];
   institutions: Institution[];
+  currentUserId?: string;
   userRole: UserRole;
   onAddInstitution: () => void;
   onEditInstitution: (institution: Institution) => void;
@@ -18,6 +19,7 @@ interface KanbanBoardProps {
 export function KanbanBoard({
   districts,
   institutions,
+  currentUserId,
   userRole,
   onAddInstitution,
   onEditInstitution,
@@ -26,6 +28,7 @@ export function KanbanBoard({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<number | null>(null);
   const [tierFilter, setTierFilter] = useState<"all" | "p1" | "p2" | "p3" | "p4">("all");
+  const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState("");
 
   const canEdit = userRole === "admin" || userRole === "coordinator";
@@ -48,6 +51,7 @@ export function KanbanBoard({
   const filteredInstitutions = useMemo(() => {
     const q = search.trim().toLowerCase();
     return institutions.filter((inst) => {
+      if (onlyMine && currentUserId && inst.assigned_to !== currentUserId) return false;
       if (tierFilter === "p1" && inst.pipeline_stage < 7) return false;
       if (tierFilter === "p2" && (inst.pipeline_stage < 4 || inst.pipeline_stage > 6)) return false;
       if (tierFilter === "p3" && (inst.pipeline_stage < 2 || inst.pipeline_stage > 3)) return false;
@@ -64,7 +68,7 @@ export function KanbanBoard({
       }
       return true;
     });
-  }, [institutions, tierFilter, search, districtMap]);
+  }, [institutions, onlyMine, currentUserId, tierFilter, search, districtMap]);
 
   const grouped = useMemo(() => {
     const map = new Map<number, Institution[]>();
@@ -141,16 +145,31 @@ export function KanbanBoard({
         })}
       </div>
 
-      {/* Pipeline Search Bar */}
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search pipeline colleges or districts..."
-          className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs"
-        />
+      {/* Pipeline Search Bar + My Assigned Toggle */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search pipeline colleges or districts..."
+            className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs"
+          />
+        </div>
+        {currentUserId && (
+          <button
+            type="button"
+            onClick={() => setOnlyMine((v) => !v)}
+            className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors ${
+              onlyMine
+                ? "bg-emerald-900 text-white"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {onlyMine ? "My Assigned Only" : "All Team Leads"}
+          </button>
+        )}
       </div>
 
       <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 sm:snap-none">

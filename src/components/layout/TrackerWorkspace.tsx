@@ -64,6 +64,7 @@ import {
   computeKpiSummary,
   computeMouExpiryAlerts,
   computeRegionSummaries,
+  computeStalledDeals,
   computeTargetProgress,
 } from "@/lib/utils/kpi";
 import {
@@ -76,6 +77,7 @@ import {
   bulkImportInstitutions,
   createInstitution,
   deleteInstitution,
+  extendMouExpiry,
   updateInstitution,
   updatePipelineStage,
 } from "@/actions/institutions";
@@ -117,6 +119,7 @@ import { DistrictDrawer } from "../map/DistrictDrawer";
 import { KanbanBoard } from "../pipeline/KanbanBoard";
 import { InstitutionDirectory } from "../directory/InstitutionDirectory";
 import { CsvImportModal } from "../directory/CsvImportModal";
+import { CollegeProfileModal } from "../directory/CollegeProfileModal";
 import { PerformanceView } from "../performance/PerformanceView";
 import { ProgrammesView } from "../programmes/ProgrammesView";
 import { TeamView } from "../team/TeamView";
@@ -437,6 +440,8 @@ export function TrackerWorkspace({
   const [modalDistrictId, setModalDistrictId] = useState<string | null>(null);
   const [editingInstitution, setEditingInstitution] =
     useState<Institution | null>(null);
+  const [profileInstitution, setProfileInstitution] =
+    useState<Institution | null>(null);
   const [toast, setToast] = useState<{
     type: "success" | "error";
     message: string;
@@ -480,6 +485,11 @@ export function TrackerWorkspace({
 
   const mouExpiryAlerts = useMemo(
     () => computeMouExpiryAlerts(institutions),
+    [institutions]
+  );
+
+  const stalledDeals = useMemo(
+    () => computeStalledDeals(institutions),
     [institutions]
   );
 
@@ -882,6 +892,17 @@ export function TrackerWorkspace({
       return;
     }
     setTasks((prev) => prev.map((t) => (t.id === id ? res.data : t)));
+    router.refresh();
+  }
+
+  async function handleExtendMou(id: string, years: number) {
+    const res = await extendMouExpiry(id, years);
+    if (!res.ok) {
+      showToast("error", res.error);
+      return;
+    }
+    setInstitutions((prev) => prev.map((i) => (i.id === id ? res.data : i)));
+    showToast("success", `Extended MoU for ${res.data.name}`);
     router.refresh();
   }
 
@@ -1431,7 +1452,20 @@ export function TrackerWorkspace({
                     {showingInstitutions ? (
                       pagedInstitutions.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
-                          No institutions match your filter.
+                          <p>No institutions match your filter.</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExploreSearch("");
+                              setDistrictFilter("all");
+                              setStatusFilter("all");
+                              setQuickFilter("all");
+                              setPage(1);
+                            }}
+                            className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-50"
+                          >
+                            Reset All Filters
+                          </button>
                         </div>
                       ) : (
                         pagedInstitutions.map((inst, idx) => {
@@ -1850,9 +1884,46 @@ export function TrackerWorkspace({
                               ? `Expired ${Math.abs(alert.daysRemaining)}d ago`
                               : `${alert.daysRemaining}d left`}
                           </span>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleExtendMou(alert.institution.id, 1)}
+                              className="ml-2 shrink-0 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-900 hover:bg-emerald-100"
+                            >
+                              +1 Yr
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ul>
+                  )}
+
+                  {stalledDeals.length > 0 && (
+                    <div className="mt-4 border-t border-slate-200/70 pt-3">
+                      <div className="mb-2 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-800">
+                          Stalled Deals (14+ days idle)
+                        </span>
+                        <span className="font-semibold tabular-nums text-amber-700">
+                          {stalledDeals.length}
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5">
+                        {stalledDeals.slice(0, 3).map((s) => (
+                          <li
+                            key={s.institution.id}
+                            className="flex items-center justify-between rounded bg-amber-50/70 px-2.5 py-1.5 text-[11px]"
+                          >
+                            <span className="truncate font-medium text-slate-800">
+                              {s.institution.name}
+                            </span>
+                            <span className="ml-2 shrink-0 tabular-nums text-amber-800">
+                              {s.daysStale}d idle
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1903,6 +1974,7 @@ export function TrackerWorkspace({
             <KanbanBoard
               districts={districts}
               institutions={institutions}
+              currentUserId={currentUser.id}
               userRole={currentUser.role}
               onAddInstitution={() => {
                 setEditingInstitution(null);
@@ -1941,6 +2013,8 @@ export function TrackerWorkspace({
                 setModalOpen(true);
               }}
               onDeleteInstitution={handleDeleteInstitution}
+              onViewProfile={(inst) => setProfileInstitution(inst)}
+              onMoveStage={handleMoveStage}
             />
           )}
 
@@ -2027,6 +2101,27 @@ export function TrackerWorkspace({
         districts={districts}
         onClose={() => setImportOpen(false)}
         onImport={handleBulkImport}
+      />
+
+      {/* Rich 5-Tab College Profile Modal */}
+      <CollegeProfileModal
+        institution={profileInstitution}
+        district={
+          profileInstitution
+            ? districtMap.get(profileInstitution.district_id) ?? null
+            : null
+        }
+        contacts={contacts}
+        programmes={programmes}
+        documents={documents}
+        commLogs={commLogs}
+        userRole={currentUser.role}
+        onClose={() => setProfileInstitution(null)}
+        onEdit={(inst) => {
+          setEditingInstitution(inst);
+          setModalDistrictId(inst.district_id);
+          setModalOpen(true);
+        }}
       />
 
       {/* First-Time User Onboarding Wizard */}
