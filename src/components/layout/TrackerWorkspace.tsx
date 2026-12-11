@@ -29,6 +29,8 @@ import {
   Upload,
   AlertTriangle,
   HelpCircle,
+  Menu,
+  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type {
@@ -317,6 +319,7 @@ export function TrackerWorkspace({
   }, []);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeNav, setActiveNav] = useState<NavSection>("explore");
   const [splitViewMode, setSplitViewMode] = useState<SplitViewMode>("split");
   const [exploreSearch, setExploreSearch] = useState("");
@@ -771,9 +774,9 @@ export function TrackerWorkspace({
 
   return (
     <div className="flex min-h-screen text-slate-900">
-      {/* Left Frosted Glass Sidebar */}
+      {/* Desktop Frosted Glass Sidebar */}
       <aside
-        className={`tk-glass sticky top-0 flex h-screen shrink-0 flex-col border-r transition-all duration-150 ${
+        className={`tk-glass sticky top-0 hidden h-screen shrink-0 flex-col border-r transition-all duration-150 md:flex ${
           sidebarCollapsed ? "w-16" : "w-60"
         }`}
       >
@@ -848,22 +851,108 @@ export function TrackerWorkspace({
         </div>
       </aside>
 
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+        >
+          <div
+            className="fixed inset-0 bg-slate-900/40"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="tk-glass-strong relative z-10 flex h-full w-64 flex-col border-r border-white/70">
+            <div className="flex h-14 items-center justify-between border-b border-white/60 px-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/techknots-logo.png"
+                alt="TechKnots"
+                className="h-7 w-auto object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="rounded-md p-1 text-slate-500 hover:bg-white/70"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="flex-1 space-y-1 p-3">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeNav === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveNav(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium ${
+                      active
+                        ? "bg-emerald-900/10 font-semibold text-emerald-900"
+                        : "text-slate-700 hover:bg-white/70"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="border-t border-white/60 p-3">
+              <div className="mb-2 px-3 text-xs">
+                <div className="font-semibold text-slate-900">
+                  {currentUser.fullName}
+                </div>
+                <div className="text-[11px] capitalize text-slate-500">
+                  {currentUser.role}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-white/70"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Frosted Header */}
-        <header className="tk-glass sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b px-5">
-          <CommandSearch
-            districts={districts}
-            institutions={institutions}
-            onSelectDistrict={(id) => setSelectedDistrictId(id)}
-            onSelectInstitution={(inst) => {
-              setEditingInstitution(inst);
-              setModalDistrictId(inst.district_id);
-              setModalOpen(true);
-            }}
-          />
+        <header className="tk-glass sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b px-3 sm:gap-4 sm:px-5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/70 bg-white/70 text-slate-700 md:hidden"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="min-w-0 flex-1">
+            <CommandSearch
+              districts={districts}
+              institutions={institutions}
+              onSelectDistrict={(id) => setSelectedDistrictId(id)}
+              onSelectInstitution={(inst) => {
+                setEditingInstitution(inst);
+                setModalDistrictId(inst.district_id);
+                setModalOpen(true);
+              }}
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {canEdit && (
               <button
                 type="button"
@@ -903,7 +992,7 @@ export function TrackerWorkspace({
               )}
             </button>
 
-            <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+            <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 sm:flex">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
                 {initials || "TK"}
               </div>
@@ -920,7 +1009,7 @@ export function TrackerWorkspace({
         </header>
 
         {/* Main Workspace Body */}
-        <main className="flex-1 p-5">
+        <main className="flex-1 p-3 sm:p-5">
           <Slide key={activeNav} direction="up" offset={12} className="space-y-5">
           {activeNav === "explore" && (
             <div className="space-y-4">
@@ -978,7 +1067,7 @@ export function TrackerWorkspace({
                         setPage(1);
                       }}
                       placeholder="Search..."
-                      className="h-8 w-48 rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                      className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none sm:w-44"
                     />
                   </div>
 

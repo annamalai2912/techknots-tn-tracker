@@ -204,8 +204,8 @@ export default function TamilNaduMap({
   ]);
 
   return (
-    <div className="relative h-full min-h-[540px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-      <div ref={mapContainerRef} className="h-full w-full min-h-[540px] z-0" />
+    <div className="relative h-full min-h-[360px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 lg:min-h-[540px]">
+      <div ref={mapContainerRef} className="h-full w-full min-h-[360px] lg:min-h-[540px] z-0" />
 
       {/* Top-Right Reset Pill */}
       <button

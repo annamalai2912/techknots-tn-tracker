@@ -142,7 +142,7 @@ export function KpiStrip({ kpis, target }: KpiStripProps) {
               </span>
               <Icon className={`h-3.5 w-3.5 shrink-0 ${item.iconClass}`} />
             </div>
-            <div className="mt-1 flex items-baseline gap-0.5 truncate text-xl font-bold tracking-tight tabular-nums">
+            <div className="mt-1 flex items-baseline gap-0.5 truncate text-lg font-bold tracking-tight tabular-nums sm:text-xl">
               {item.prefix && <span>{item.prefix}</span>}
               <CountingNumber
                 number={item.number}
