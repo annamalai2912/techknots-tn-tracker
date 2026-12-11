@@ -1018,24 +1018,25 @@ export function TrackerWorkspace({
                 <h1 className="text-xl font-semibold tracking-tight text-slate-900">
                   Districts &amp; Institutions
                 </h1>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {canEdit && (
                     <button
                       type="button"
                       onClick={() => setImportOpen(true)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:px-3"
                     >
-                      <Upload className="h-3.5 w-3.5" />
-                      Import CSV
+                      <Upload className="h-3.5 w-3.5 shrink-0" />
+                      <span>Import</span>
+                      <span className="hidden sm:inline">CSV</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={handleExportExploreCsv}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:px-3"
                   >
-                    <Download className="h-3.5 w-3.5" />
-                    Export
+                    <Download className="h-3.5 w-3.5 shrink-0" />
+                    <span>Export</span>
                   </button>
                   {canEdit && (
                     <button
@@ -1045,10 +1046,11 @@ export function TrackerWorkspace({
                         setModalDistrictId(selectedDistrictId ?? "chennai");
                         setModalOpen(true);
                       }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-900 px-3.5 text-xs font-medium text-white hover:bg-emerald-800"
+                      className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-900 px-3 text-xs font-medium text-white hover:bg-emerald-800 sm:px-3.5"
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add Institution
+                      <Plus className="h-3.5 w-3.5 shrink-0" />
+                      <span className="sm:hidden">Add</span>
+                      <span className="hidden sm:inline">Add Institution</span>
                     </button>
                   )}
                 </div>
@@ -1234,7 +1236,7 @@ export function TrackerWorkspace({
                                     setModalDistrictId(inst.district_id);
                                     setModalOpen(true);
                                   }}
-                                  className="mt-1 block truncate text-left text-sm font-semibold text-slate-900 hover:text-blue-600"
+                                  className="mt-1 block text-left text-sm font-semibold leading-snug text-slate-900 hover:text-blue-600 line-clamp-2 sm:truncate"
                                 >
                                   {inst.name}
                                 </button>
@@ -1243,7 +1245,7 @@ export function TrackerWorkspace({
                                   {inst.institution_type} • {inst.contact_person}
                                 </p>
 
-                                <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                                   <span className="inline-flex items-center gap-1 tabular-nums">
                                     <Building2 className="h-3.5 w-3.5 text-slate-400" />
                                     {inst.programmes_conducted} progs
@@ -1259,7 +1261,7 @@ export function TrackerWorkspace({
                                 </div>
                               </div>
 
-                              <div className="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 pt-2.5 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
                                 <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700">
                                   {stageMeta?.shortLabel}
                                 </span>

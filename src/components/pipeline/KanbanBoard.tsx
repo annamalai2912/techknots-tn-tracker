@@ -75,7 +75,7 @@ export function KanbanBoard({
         )}
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-3">
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3 sm:snap-none">
         {PIPELINE_STAGES.map((stageMeta) => {
           const cards = grouped.get(stageMeta.stage) ?? [];
           const isOver = dragOverStage === stageMeta.stage;
@@ -90,7 +90,7 @@ export function KanbanBoard({
               }}
               onDragLeave={() => setDragOverStage(null)}
               onDrop={() => handleDrop(stageMeta.stage)}
-              className={`flex w-68 shrink-0 flex-col rounded-lg border border-t-4 bg-slate-100/70 ${
+              className={`flex w-[82vw] shrink-0 snap-center flex-col rounded-lg border border-t-4 bg-slate-100/70 sm:w-68 ${
                 stageMeta.accentClass
               } ${
                 isOver

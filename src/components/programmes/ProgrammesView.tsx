@@ -247,7 +247,70 @@ export function ProgrammesView({
           </select>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Cards */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs text-slate-500">
+              {institutions.length === 0
+                ? "Register an institution first to schedule programmes."
+                : "No programmes scheduled yet."}
+            </div>
+          ) : (
+            filtered.map((p) => {
+              const inst = instMap.get(p.institution_id);
+              const balance = Math.max(
+                0,
+                Number(p.invoiced_inr || 0) - Number(p.collected_inr || 0)
+              );
+              return (
+                <div key={p.id} className="space-y-2 p-3.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900">{p.title}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {inst?.name ?? "Institution"} • {p.category}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium capitalize ${STATUS_STYLES[p.status]}`}
+                    >
+                      {p.status}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-[11px] tabular-nums">
+                    <div>
+                      <div className="text-slate-500">Invoiced</div>
+                      <div className="font-semibold text-slate-900">
+                        {formatInr(p.invoiced_inr)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Collected</div>
+                      <div className="font-semibold text-emerald-700">
+                        {formatInr(p.collected_inr)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Balance</div>
+                      <div className="font-semibold text-amber-700">
+                        {formatInr(balance)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>
+                      {p.students_count} students • {p.trainer_name || "No trainer"}
+                    </span>
+                    <span className="tabular-nums">{formatDateShort(p.start_date)}</span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">

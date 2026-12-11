@@ -221,7 +221,72 @@ export function PerformanceView({
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      {/* Mobile Cards */}
+      <div className="space-y-2.5 md:hidden">
+        {rows.map((row, idx) => {
+          const meta = DISTRICT_STATUS_META[row.district.status];
+          return (
+            <div
+              key={row.district.id}
+              className="tk-glass-card rounded-xl p-3.5 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="mr-1.5 text-slate-400 tabular-nums">
+                    #{idx + 1}
+                  </span>
+                  <span className="font-semibold text-slate-900">
+                    {row.district.name}
+                  </span>
+                  <span className="ml-1.5 text-[11px] text-slate-500">
+                    ({row.district.region})
+                  </span>
+                </div>
+                <span
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium ${meta.badgeBg} ${meta.badgeText}`}
+                >
+                  {meta.label}
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2 text-center text-[11px] tabular-nums">
+                <div>
+                  <div className="text-slate-500">Inst.</div>
+                  <div className="font-semibold text-slate-900">
+                    {row.institutionCount}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">MoUs</div>
+                  <div className="font-semibold text-emerald-800">
+                    {row.signedMous}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">CoEs</div>
+                  <div className="font-semibold text-slate-900">{row.coes}</div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Value</div>
+                  <div className="truncate font-semibold text-slate-900">
+                    {formatInr(row.estValueInr)}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenDistrict(row.district.id)}
+                className="mt-2.5 flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+              >
+                Open District
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">

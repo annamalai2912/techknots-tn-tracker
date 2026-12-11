@@ -40,7 +40,75 @@ export function TeamView({
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      {/* Mobile Cards */}
+      <div className="space-y-2.5 md:hidden">
+        {leaderboard.map((row) => (
+          <div
+            key={row.profile.id}
+            className="tk-glass-card rounded-xl p-3.5 text-xs"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-semibold text-slate-900">
+                  {row.profile.full_name}
+                  {row.profile.id === currentUserId ? " (You)" : ""}
+                </div>
+                <div className="truncate text-[11px] text-slate-500">
+                  {row.profile.email}
+                </div>
+              </div>
+              {isAdmin && row.profile.id !== currentUserId ? (
+                <select
+                  aria-label={`Role for ${row.profile.full_name}`}
+                  value={row.profile.role}
+                  onChange={(e) =>
+                    onChangeRole(row.profile.id, e.target.value as UserRole)
+                  }
+                  className="h-7 rounded-md border border-slate-300 bg-white px-2 text-xs font-medium capitalize text-slate-800"
+                >
+                  <option value="admin">Admin</option>
+                  <option value="coordinator">Coordinator</option>
+                  <option value="viewer">Viewer</option>
+                </select>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium capitalize text-slate-700">
+                  <Shield className="h-3 w-3 text-slate-400" />
+                  {row.profile.role}
+                </span>
+              )}
+            </div>
+            <div className="mt-2.5 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2 text-center text-[11px] tabular-nums">
+              <div>
+                <div className="text-slate-500">Assigned</div>
+                <div className="font-semibold text-slate-900">
+                  {row.assignedInstitutions}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">MoUs</div>
+                <div className="font-semibold text-emerald-700">
+                  {row.signedMous}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">Follow-ups</div>
+                <div className="font-semibold text-slate-900">
+                  {row.pendingFollowUps}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">Value</div>
+                <div className="truncate font-semibold text-slate-900">
+                  {formatInr(row.pipelineValueInr)}
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">

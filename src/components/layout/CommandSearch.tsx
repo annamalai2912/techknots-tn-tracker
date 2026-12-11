@@ -100,9 +100,11 @@ export function CommandSearch({
             setQuery(e.target.value);
             setOpen(true);
           }}
-          placeholder="Search districts or institutions..."
+          placeholder="Search districts, colleges..."
           aria-label="Search districts or institutions"
-          className="h-9 w-full rounded-md border border-slate-300 bg-slate-50 pl-9 pr-14 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-800"
+          className={`h-9 w-full rounded-md border border-slate-300 bg-slate-50 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-800 ${
+            query ? "pr-8" : "pr-3 sm:pr-14"
+          }`}
         />
         {query ? (
           <button

@@ -172,7 +172,77 @@ export function InstitutionDirectory({
         </button>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile Card List */}
+      <div className="divide-y divide-slate-100 md:hidden">
+        {filtered.length === 0 ? (
+          <div className="px-4 py-10 text-center text-xs text-slate-500">
+            No institutions match the current filters.
+          </div>
+        ) : (
+          filtered.map((inst) => {
+            const stageMeta = PIPELINE_STAGES.find(
+              (s) => s.stage === inst.pipeline_stage
+            );
+            return (
+              <div key={inst.id} className="space-y-2 p-3.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold leading-snug text-slate-900">
+                      {inst.name}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {districtMap.get(inst.district_id) ?? inst.district_id} •{" "}
+                      {inst.institution_type}
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-bold tabular-nums text-slate-900">
+                    {formatInr(inst.est_value_inr)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                    {inst.pipeline_stage}. {stageMeta?.shortLabel}
+                  </span>
+                  <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
+                    {MOU_STATUS_LABELS[inst.mou_status]}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    • {inst.contact_person}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] tabular-nums text-slate-500">
+                    Next: {formatDateShort(inst.next_followup_date)}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onEditInstitution(inst)}
+                        className="rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700"
+                      >
+                        Edit
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteInstitution(inst.id)}
+                        className="rounded border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
