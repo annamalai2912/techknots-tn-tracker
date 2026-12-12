@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import * as XLSX from "xlsx";
 import { Upload, X, AlertCircle, CheckCircle2, Loader2, Download } from "lucide-react";
 import type {
   CoeStatus,
@@ -23,30 +24,6 @@ interface CsvImportModalProps {
   ) => Promise<{ ok: boolean; error?: string }>;
 }
 
-function parseCsvLine(line: string): string[] {
-  const result: string[] = [];
-  let current = "";
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      result.push(current.trim());
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  result.push(current.trim());
-  return result;
-}
-
 export function CsvImportModal({
   open,
   districts,
@@ -65,6 +42,111 @@ export function CsvImportModal({
   );
   const districtById = new Set(districts.map((d) => d.id));
 
+  function processRecords(records: Record<string, unknown>[]) {
+    if (records.length === 0) {
+      setErrors(["No data rows found in the uploaded file."]);
+      setValidRows([]);
+      return;
+    }
+
+    const parsedValid: InstitutionInput[] = [];
+    const rowErrors: string[] = [];
+
+    records.forEach((rawRow, idx) => {
+      const normalized = new Map<string, string>();
+      for (const [k, v] of Object.entries(rawRow)) {
+        normalized.set(k.trim().toLowerCase(), v === null || v === undefined ? "" : String(v).trim());
+      }
+
+      const get = (keys: string[]) => {
+        for (const k of keys) {
+          if (normalized.has(k)) return normalized.get(k) ?? "";
+        }
+        for (const [colKey, val] of normalized.entries()) {
+          if (keys.some((k) => colKey.includes(k))) return val;
+        }
+        return "";
+      };
+
+      const instName = get(["institution_name", "institution", "name"]);
+      if (instName.toLowerCase() === "example college of engineering") {
+        return; // Skip untouched sample row
+      }
+
+      const rawDistrict = get(["district"]).toLowerCase();
+      const districtId = districtById.has(rawDistrict)
+        ? rawDistrict
+        : districtByName.get(rawDistrict) ?? "";
+
+      const rawType = get(["institution_type", "type"]) as InstitutionType;
+      const instType = INSTITUTION_TYPES.includes(rawType)
+        ? rawType
+        : "Engineering College";
+
+      const stageNum = Math.min(
+        9,
+        Math.max(1, Number(get(["pipeline_stage", "stage"])) || 1)
+      );
+      const rawMou = get(["mou_status", "mou"]) as MouStatus;
+      const mouStatus: MouStatus = [
+        "signed",
+        "in_progress",
+        "not_signed",
+        "expired",
+      ].includes(rawMou)
+        ? rawMou
+        : stageNum >= 7
+        ? "signed"
+        : "not_signed";
+
+      const rawCoe = get(["coe_status", "coe"]) as CoeStatus;
+      const coeStatus: CoeStatus = [
+        "none",
+        "proposed",
+        "approved",
+        "active",
+      ].includes(rawCoe)
+        ? rawCoe
+        : "none";
+
+      const candidate = {
+        district_id: districtId,
+        name: instName,
+        institution_type: instType,
+        department: get(["department", "dept"]) || null,
+        contact_person:
+          get(["contact_person", "contact"]) || "Principal / Placement Office",
+        designation: get(["designation", "role"]) || null,
+        mobile: get(["mobile", "phone"]) || null,
+        email: get(["email"]) || null,
+        pipeline_stage: stageNum,
+        mou_status: mouStatus,
+        coe_status: coeStatus,
+        mou_signing_date: get(["mou_signing_date", "signing_date"]) || null,
+        mou_expiry_date: get(["mou_expiry_date", "expiry_date"]) || null,
+        last_followup_date: get(["last_followup_date"]) || null,
+        next_followup_date: get(["next_followup_date", "followup"]) || null,
+        programmes_conducted: Number(get(["programmes_conducted", "programmes"])) || 0,
+        est_value_inr: Number(get(["est_value_inr", "value", "inr"])) || 0,
+        mou_doc_ref: get(["mou_doc_ref", "doc_ref"]) || null,
+        remarks: get(["remarks", "notes"]) || null,
+        assigned_to: null,
+      };
+
+      const res = institutionSchema.safeParse(candidate);
+      if (res.success) {
+        parsedValid.push(res.data);
+      } else {
+        rowErrors.push(
+          `Row ${idx + 2}: ${res.error.issues[0]?.message ?? "Invalid row"}`
+        );
+      }
+    });
+
+    setValidRows(parsedValid);
+    setErrors(rowErrors);
+  }
+
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -72,94 +154,25 @@ export function CsvImportModal({
 
     const reader = new FileReader();
     reader.onload = () => {
-      const text = String(reader.result ?? "");
-      const lines = text
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-
-      if (lines.length < 2) {
-        setErrors(["CSV must include a header row and at least one data row."]);
-        setValidRows([]);
-        return;
-      }
-
-      const headers = parseCsvLine(lines[0]!).map((h) => h.toLowerCase());
-      const parsedValid: InstitutionInput[] = [];
-      const rowErrors: string[] = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = parseCsvLine(lines[i]!);
-        const get = (keys: string[]) => {
-          const idx = headers.findIndex((h) => keys.some((k) => h.includes(k)));
-          return idx >= 0 ? cols[idx] ?? "" : "";
-        };
-
-        const rawDistrict = get(["district"]).toLowerCase();
-        const districtId = districtById.has(rawDistrict)
-          ? rawDistrict
-          : districtByName.get(rawDistrict) ?? "";
-
-        const rawType = get(["institution_type", "type"]) as InstitutionType;
-        const instType = INSTITUTION_TYPES.includes(rawType)
-          ? rawType
-          : "Engineering College";
-
-        const stageNum = Math.min(9, Math.max(1, Number(get(["pipeline_stage", "stage"])) || 1));
-        const rawMou = get(["mou_status", "mou"]) as MouStatus;
-        const mouStatus: MouStatus = ["signed", "in_progress", "not_signed", "expired"].includes(
-          rawMou
-        )
-          ? rawMou
-          : stageNum >= 7
-          ? "signed"
-          : "not_signed";
-
-        const rawCoe = get(["coe_status", "coe"]) as CoeStatus;
-        const coeStatus: CoeStatus = ["none", "proposed", "approved", "active"].includes(rawCoe)
-          ? rawCoe
-          : "none";
-
-        const valNum = Number(get(["est_value_inr", "value", "inr"])) || 0;
-        const progNum = Number(get(["programmes_conducted", "programmes"])) || 0;
-
-        const candidate = {
-          district_id: districtId,
-          name: get(["institution_name", "institution", "name"]),
-          institution_type: instType,
-          department: get(["department", "dept"]) || null,
-          contact_person: get(["contact_person", "contact"]) || "Principal / Placement Office",
-          designation: get(["designation", "role"]) || null,
-          mobile: get(["mobile", "phone"]) || null,
-          email: get(["email"]) || null,
-          pipeline_stage: stageNum,
-          mou_status: mouStatus,
-          coe_status: coeStatus,
-          mou_signing_date: get(["mou_signing_date", "signing_date"]) || null,
-          mou_expiry_date: get(["mou_expiry_date", "expiry_date"]) || null,
-          last_followup_date: get(["last_followup_date"]) || null,
-          next_followup_date: get(["next_followup_date", "followup"]) || null,
-          programmes_conducted: progNum,
-          est_value_inr: valNum,
-          mou_doc_ref: get(["mou_doc_ref", "doc_ref"]) || null,
-          remarks: get(["remarks", "notes"]) || null,
-          assigned_to: null,
-        };
-
-        const res = institutionSchema.safeParse(candidate);
-        if (res.success) {
-          parsedValid.push(res.data);
-        } else {
-          rowErrors.push(
-            `Row ${i + 1}: ${res.error.issues[0]?.message ?? "Invalid row"}`
-          );
+      try {
+        const buffer = reader.result as ArrayBuffer;
+        const workbook = XLSX.read(buffer, { type: "array" });
+        const sheetName = workbook.SheetNames[0];
+        if (!sheetName) {
+          setErrors(["No worksheet found in uploaded file."]);
+          return;
         }
+        const sheet = workbook.Sheets[sheetName];
+        if (!sheet) return;
+        const records = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+          defval: "",
+        });
+        processRecords(records);
+      } catch {
+        setErrors(["Unable to read file. Upload a valid .xlsx or .csv file."]);
       }
-
-      setValidRows(parsedValid);
-      setErrors(rowErrors);
     };
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   }
 
   async function handleConfirmImport() {
@@ -180,34 +193,34 @@ export function CsvImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Import Institutions CSV"
+      aria-label="Bulk Import Institutions"
     >
-      <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="tk-glass-strong tk-animate-modal flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/60 px-5 py-3.5">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              Bulk Import Institutions (CSV)
+              Bulk Import Institutions (.xlsx / .csv)
             </h2>
             <p className="text-xs text-slate-500">
-              Supports all 19 fields (up to 200 rows per upload)
+              Supports formatted Excel workbook &amp; CSV (up to 200 rows)
             </p>
           </div>
           <div className="flex items-center gap-2">
             <a
-              href="/templates/techknots-institutions-template.csv"
-              download="techknots-institutions-template.csv"
+              href="/templates/techknots-institutions-template.xlsx"
+              download="techknots-institutions-template.xlsx"
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-emerald-900 hover:bg-emerald-50"
             >
               <Download className="h-3.5 w-3.5" />
-              Download Template
+              Excel Template
             </a>
             <button
               type="button"
               onClick={onClose}
-              className="rounded p-1 text-slate-400 hover:bg-slate-100"
+              className="rounded p-1 text-slate-400 hover:bg-white/70"
             >
               <X className="h-4 w-4" />
             </button>
@@ -215,14 +228,14 @@ export function CsvImportModal({
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 hover:border-blue-500 hover:bg-blue-50/40">
-            <Upload className="h-6 w-6 text-blue-600" />
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/70 p-6 hover:border-emerald-800 hover:bg-emerald-50/40">
+            <Upload className="h-6 w-6 text-emerald-800" />
             <span className="mt-2 font-medium text-slate-800">
-              Choose a `.csv` file to validate
+              Choose an `.xlsx` or `.csv` file to validate
             </span>
             <input
               type="file"
-              accept=".csv,text/csv"
+              accept=".xlsx,.xls,.csv,text/csv"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -256,7 +269,7 @@ export function CsvImportModal({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+        <div className="flex justify-end gap-2 border-t border-white/60 bg-white/50 px-5 py-3">
           <button
             type="button"
             onClick={onClose}
@@ -268,7 +281,7 @@ export function CsvImportModal({
             type="button"
             disabled={validRows.length === 0 || importing}
             onClick={handleConfirmImport}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-900 px-4 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             {importing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Import {validRows.length} Institutions
