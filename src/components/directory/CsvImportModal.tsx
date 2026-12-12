@@ -1,8 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, X, AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import type { District, InstitutionType } from "@/types/database";
+import { Upload, X, AlertCircle, CheckCircle2, Loader2, Download } from "lucide-react";
+import type {
+  CoeStatus,
+  District,
+  InstitutionType,
+  MouStatus,
+} from "@/types/database";
 import { INSTITUTION_TYPES } from "@/lib/constants/districts";
 import {
   institutionSchema,
@@ -95,26 +100,50 @@ export function CsvImportModal({
           ? rawDistrict
           : districtByName.get(rawDistrict) ?? "";
 
-        const rawType = get(["type"]) as InstitutionType;
+        const rawType = get(["institution_type", "type"]) as InstitutionType;
         const instType = INSTITUTION_TYPES.includes(rawType)
           ? rawType
           : "Engineering College";
 
-        const stageNum = Number(get(["stage"])) || 1;
-        const valNum = Number(get(["value", "inr"])) || 0;
+        const stageNum = Math.min(9, Math.max(1, Number(get(["pipeline_stage", "stage"])) || 1));
+        const rawMou = get(["mou_status", "mou"]) as MouStatus;
+        const mouStatus: MouStatus = ["signed", "in_progress", "not_signed", "expired"].includes(
+          rawMou
+        )
+          ? rawMou
+          : stageNum >= 7
+          ? "signed"
+          : "not_signed";
+
+        const rawCoe = get(["coe_status", "coe"]) as CoeStatus;
+        const coeStatus: CoeStatus = ["none", "proposed", "approved", "active"].includes(rawCoe)
+          ? rawCoe
+          : "none";
+
+        const valNum = Number(get(["est_value_inr", "value", "inr"])) || 0;
+        const progNum = Number(get(["programmes_conducted", "programmes"])) || 0;
 
         const candidate = {
           district_id: districtId,
-          name: get(["institution", "name"]),
+          name: get(["institution_name", "institution", "name"]),
           institution_type: instType,
-          contact_person: get(["contact", "person"]),
+          department: get(["department", "dept"]) || null,
+          contact_person: get(["contact_person", "contact"]) || "Principal / Placement Office",
+          designation: get(["designation", "role"]) || null,
           mobile: get(["mobile", "phone"]) || null,
           email: get(["email"]) || null,
-          pipeline_stage: Math.min(9, Math.max(1, stageNum)),
-          mou_status: stageNum >= 7 ? ("signed" as const) : ("not_signed" as const),
-          coe_status: "none" as const,
-          programmes_conducted: 0,
+          pipeline_stage: stageNum,
+          mou_status: mouStatus,
+          coe_status: coeStatus,
+          mou_signing_date: get(["mou_signing_date", "signing_date"]) || null,
+          mou_expiry_date: get(["mou_expiry_date", "expiry_date"]) || null,
+          last_followup_date: get(["last_followup_date"]) || null,
+          next_followup_date: get(["next_followup_date", "followup"]) || null,
+          programmes_conducted: progNum,
           est_value_inr: valNum,
+          mou_doc_ref: get(["mou_doc_ref", "doc_ref"]) || null,
+          remarks: get(["remarks", "notes"]) || null,
+          assigned_to: null,
         };
 
         const res = institutionSchema.safeParse(candidate);
@@ -163,16 +192,26 @@ export function CsvImportModal({
               Bulk Import Institutions (CSV)
             </h2>
             <p className="text-xs text-slate-500">
-              Columns: District, Name, Type, Contact Person, Mobile, Email, Stage, Value
+              Supports all 19 fields (up to 200 rows per upload)
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <a
+              href="/templates/techknots-institutions-template.csv"
+              download="techknots-institutions-template.csv"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-emerald-900 hover:bg-emerald-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Template
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded p-1 text-slate-400 hover:bg-slate-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">

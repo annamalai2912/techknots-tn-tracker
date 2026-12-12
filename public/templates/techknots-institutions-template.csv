@@ -1,0 +1,2 @@
+district,institution_name,institution_type,department,contact_person,designation,mobile,email,pipeline_stage,mou_status,coe_status,mou_signing_date,mou_expiry_date,last_followup_date,next_followup_date,programmes_conducted,est_value_inr,mou_doc_ref,remarks
+chengalpattu,Example College of Engineering,Engineering College,CSE & Robotics,Dr. Example Name,Principal,+91 98765 43210,principal@example.edu,1,not_signed,none,,,,,0,0,,Replace or delete this example row before uploading
